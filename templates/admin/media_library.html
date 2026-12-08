@@ -1,0 +1,62 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, pagination, empty_state %}
+{% block title %}Media library{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Media library</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div><h1>Media library</h1><p class="muted">Lecture videos and notes for every lesson. Upload straight from this list or from the lesson editor.</p></div>
+</div>
+
+<section class="stats">
+    <div class="stat" style="--accent: var(--blue)"><div class="stat-icon">{{ icon('video', 22) }}</div><div><p class="stat-label">Videos uploaded</p><p class="stat-value">{{ totals.videos }}<small>/{{ totals.lessons }}</small></p><p class="stat-sub">{{ totals.video_bytes|filesize }}</p></div></div>
+    <div class="stat" style="--accent: var(--amber)"><div class="stat-icon">{{ icon('note', 22) }}</div><div><p class="stat-label">Notes uploaded</p><p class="stat-value">{{ totals.notes }}<small>/{{ totals.lessons }}</small></p><p class="stat-sub">{{ totals.notes_bytes|filesize }}</p></div></div>
+    <div class="stat" style="--accent: var(--green)"><div class="stat-icon">{{ icon('layers', 22) }}</div><div><p class="stat-label">Lessons</p><p class="stat-value">{{ totals.lessons }}</p><p class="stat-sub">{{ totals.lessons - totals.videos }} without an uploaded video</p></div></div>
+</section>
+
+<nav class="tabs">
+    {% for key, label in [('', 'All lessons'), ('video', 'With video'), ('notes', 'With notes'), ('missing', 'No media yet')] %}
+    <a class="tab {{ 'active' if show == key }}" href="{{ url_with(show=key or None, page=None) }}">{{ label }}</a>
+    {% endfor %}
+</nav>
+
+<form class="toolbar" method="GET">
+    <input type="hidden" name="show" value="{{ show }}">
+    <div class="search-box">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Lesson or file name…"></div>
+    <select name="course" onchange="this.form.submit()"><option value="">All courses</option>{% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if course_id == c.id }}>{{ c.title }}</option>{% endfor %}</select>
+</form>
+
+<div class="panel" style="padding:0">
+    {% for l in page.items %}
+    <div class="media-row">
+        <div class="media-thumb {{ 'has-video' if l.video_path }}">
+            {% if l.video_path %}<video src="{{ url_for('media.serve', kind='videos', name=l.video_path) }}#t=1" preload="metadata" muted></video><span class="play-badge">{{ icon('play', 14) }}</span>
+            {% elif l.video_url %}{{ icon('globe', 22) }}
+            {% else %}{{ icon('video', 22) }}{% endif %}
+        </div>
+        <div class="grow" style="min-width:0">
+            <h4 class="truncate"><a class="link-strong" href="{{ url_for('admin.lesson_edit', lid=l.id) }}">{{ l.title }}</a></h4>
+            <div class="meta"><span>{{ l.course }}</span><span>{{ l.module }}</span>{% if l.attachments %}<span>{{ icon('paperclip', 11) }} {{ l.attachments }}</span>{% endif %}</div>
+            <div class="media-tags">
+                {% if l.video_path %}<span class="pill-ok" title="{{ l.video_name }}">{{ icon('video', 11) }} {{ l.video_size|filesize }}</span>
+                {% elif l.video_url %}<span class="pill-info">{{ icon('globe', 11) }} Linked video</span>
+                {% else %}<span class="pill-warn">No video</span>{% endif %}
+                {% if l.notes_path %}<a class="pill-ok" href="{{ url_for('media.serve', kind='notes', name=l.notes_path) }}" target="_blank" title="{{ l.notes_name }}">{{ icon('note', 11) }} Notes · {{ l.notes_size|filesize }}</a>
+                {% else %}<span class="pill-warn">No notes</span>{% endif %}
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('admin.lesson_media_upload', lid=l.id) }}" enctype="multipart/form-data" class="quick-upload" data-upload-progress>
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <label class="btn btn-soft btn-sm" title="Upload video">{{ icon('video', 14) }}<span>{{ 'Replace' if l.video_path else 'Video' }}</span>
+                <input type="file" name="video_file" accept="video/*,.mp4,.webm,.ogv,.mov,.m4v" hidden data-autosubmit-file></label>
+            <label class="btn btn-ghost btn-sm" title="Upload notes">{{ icon('note', 14) }}<span>{{ 'Replace' if l.notes_path else 'Notes' }}</span>
+                <input type="file" name="notes_file" accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md,.odt,.odp" hidden data-autosubmit-file></label>
+        </form>
+    </div>
+    {% else %}
+        {{ empty_state('video', 'No lessons found', 'Create lessons in a course first, then upload their videos and notes here.', url_for('admin.courses'), 'Go to courses') }}
+    {% endfor %}
+    <div class="pad">{{ pagination(page, 'lessons') }}</div>
+</div>
+{% endblock %}

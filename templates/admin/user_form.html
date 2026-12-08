@@ -1,0 +1,51 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, post_button %}
+{% block title %}{{ 'Edit user' if user else 'New staff user' }}{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.users') }}">Users</a><span>{{ icon('chevron-right', 14) }}</span><span>{{ '@' ~ user.username if user else 'New' }}</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div><h1>{{ 'Edit user' if user else 'Add a staff user' }}</h1>
+        <p class="muted">{{ 'Change role, details or access.' if user else 'Create an admin or instructor account. Students sign up themselves or get a login from their student page.' }}</p></div>
+</div>
+
+<div class="grid-2-1">
+    <form method="POST" class="form-card">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="form-section">
+            {% if not user %}
+            <label class="field"><span>Username *</span><input type="text" name="username" required minlength="3" pattern="[A-Za-z0-9_.\-]+"></label>
+            {% endif %}
+            <div class="row-2">
+                <label class="field"><span>Full name</span><input type="text" name="full_name" value="{{ user.full_name if user and user.full_name }}"></label>
+                <label class="field"><span>Email *</span><input type="email" name="email" value="{{ user.email if user }}" required></label>
+            </div>
+            <label class="field"><span>Role</span>
+                <select name="role">
+                    {% for r in (ROLES if user and user.student_id else ['instructor', 'admin']) %}
+                    <option value="{{ r }}" {{ 'selected' if user and user.role == r }}>{{ r|capitalize }}</option>
+                    {% endfor %}
+                </select></label>
+            {% if user %}
+            <label class="switch"><input type="checkbox" name="is_active" {{ 'checked' if user.is_active }}><span class="slider"></span><span>Account active (can sign in)</span></label>
+            {% else %}
+            <label class="field"><span>Password <em class="muted">(leave empty to generate a temporary one)</em></span><input type="text" name="password" minlength="6" autocomplete="new-password"></label>
+            {% endif %}
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-ghost" href="{{ url_for('admin.users') }}">Cancel</a>
+            <button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>{{ 'Save changes' if user else 'Create user' }}</span></button>
+        </div>
+    </form>
+
+    {% if user %}
+    <div class="panel">
+        <div class="center">{{ avatar(user.full_name or user.username, 'xl') }}<h3 class="mt">@{{ user.username }}</h3><p class="muted small">Last login {{ user.last_login|timeago or 'never' }}</p></div>
+        <hr class="sep">
+        <h4 class="subhead">{{ icon('key', 15) }} Password</h4>
+        <p class="muted small">Generate a new temporary password and share it securely with the user.</p>
+        {{ post_button(url_for('admin.user_reset_password', id=user.id), 'Reset password', 'key', 'btn-soft btn-block', 'Reset the password for @' ~ user.username ~ '?') }}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "layouts/public.html" %}
+{% from "macros.html" import icon, course_card, pagination, empty_state %}
+{% block title %}Course catalog{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+    <div class="container">
+        <h1>Explore courses</h1>
+        <p class="muted">Find the right course for you from our catalog of {{ counts.values()|sum }} active courses.</p>
+        <form class="hero-search compact" method="GET">
+            {{ icon('search', 18) }}
+            <input type="search" name="q" value="{{ q }}" placeholder="Search by title, instructor or topic…">
+            {% for k in ['category', 'level', 'price', 'sort'] %}{% if request.args.get(k) %}<input type="hidden" name="{{ k }}" value="{{ request.args.get(k) }}">{% endif %}{% endfor %}
+            <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+    </div>
+</section>
+
+<div class="container catalog-layout">
+    <aside class="filters" id="filters">
+        <div class="filter-group">
+            <h4>Category</h4>
+            <a class="filter-opt {{ 'active' if not category }}" href="{{ url_with(category=None, page=None) }}">All categories <span>{{ counts.values()|sum }}</span></a>
+            {% for c in CATEGORIES if counts.get(c) %}
+            <a class="filter-opt {{ 'active' if category == c }}" href="{{ url_with(category=c, page=None) }}">{{ c }} <span>{{ counts.get(c) }}</span></a>
+            {% endfor %}
+        </div>
+        <div class="filter-group">
+            <h4>Level</h4>
+            <a class="filter-opt {{ 'active' if not level }}" href="{{ url_with(level=None, page=None) }}">Any level</a>
+            {% for l in LEVELS %}<a class="filter-opt {{ 'active' if level == l }}" href="{{ url_with(level=l, page=None) }}">{{ l }}</a>{% endfor %}
+        </div>
+        <div class="filter-group">
+            <h4>Price</h4>
+            <a class="filter-opt {{ 'active' if not price }}" href="{{ url_with(price=None, page=None) }}">Any price</a>
+            <a class="filter-opt {{ 'active' if price == 'free' }}" href="{{ url_with(price='free', page=None) }}">Free</a>
+            <a class="filter-opt {{ 'active' if price == 'paid' }}" href="{{ url_with(price='paid', page=None) }}">Paid</a>
+        </div>
+    </aside>
+
+    <section class="catalog-results">
+        <div class="results-bar">
+            <p><strong>{{ page.total }}</strong> course{{ 's' if page.total != 1 }} found
+                {% if q %}for “{{ q }}”{% endif %}
+                {% if q or category or level or price %}<a class="link small" href="{{ url_for('public.catalog') }}">{{ icon('x', 13) }} Clear all</a>{% endif %}
+            </p>
+            <form method="GET" data-autosubmit>
+                {% for k in ['q', 'category', 'level', 'price'] %}{% if request.args.get(k) %}<input type="hidden" name="{{ k }}" value="{{ request.args.get(k) }}">{% endif %}{% endfor %}
+                <select name="sort" aria-label="Sort by">
+                    <option value="popular" {{ 'selected' if sort == 'popular' }}>Most popular</option>
+                    <option value="newest" {{ 'selected' if sort == 'newest' }}>Newest</option>
+                    <option value="rating" {{ 'selected' if sort == 'rating' }}>Highest rated</option>
+                    <option value="price_low" {{ 'selected' if sort == 'price_low' }}>Price: low to high</option>
+                    <option value="price_high" {{ 'selected' if sort == 'price_high' }}>Price: high to low</option>
+                </select>
+            </form>
+        </div>
+
+        {% if page.items %}
+        <div class="course-grid">
+            {% for c in page.items %}{{ course_card(c, url_for('public.course', id=c.id)) }}{% endfor %}
+        </div>
+        {{ pagination(page, 'courses') }}
+        {% else %}
+            {{ empty_state('search', 'No courses found', 'Try a different search or remove some filters.') }}
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

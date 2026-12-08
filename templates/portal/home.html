@@ -1,0 +1,176 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon, badge, progress, course_card, empty_state %}
+{% block title %}My learning{% endblock %}
+
+{% block content %}
+{% set h = now.hour %}
+{% set first = (current_user.full_name or current_user.username).split(' ')[0] %}
+
+{# ---------- hero ---------- #}
+<section class="px-hero">
+    <div class="px-hero-glow"></div>
+    <div class="px-hero-main">
+        <p class="px-date">{{ icon('calendar', 14) }} {{ now.strftime('%A, %d %B') }}</p>
+        <h1>Good {{ 'morning' if h < 12 else 'afternoon' if h < 17 else 'evening' }}, <span class="px-name">{{ first }}</span> 👋</h1>
+        <p class="px-sub">
+            {% if stats.streak >= 2 %}You're on a <strong>{{ stats.streak }}-day streak</strong>. Keep the fire going!
+            {% elif stats.active %}You have {{ stats.active }} course{{ 's' if stats.active != 1 }} in progress. A little every day adds up.
+            {% else %}Ready to learn something new today?{% endif %}
+        </p>
+        <div class="px-hero-actions">
+            {% if hero %}
+            <a class="btn btn-white btn-lg" href="{{ url_for('portal.lesson', id=hero.e.course_id, lid=hero.next.id) }}">{{ icon('play', 16) }}<span>{{ 'Start learning' if hero.e.progress == 0 else 'Resume learning' }}</span></a>
+            {% else %}
+            <a class="btn btn-white btn-lg" href="{{ url_for('public.catalog') }}">{{ icon('book', 16) }}<span>Browse courses</span></a>
+            {% endif %}
+            <a class="btn btn-glass" href="{{ url_for('portal.calendar_view') }}">{{ icon('calendar', 16) }}<span>My calendar</span></a>
+        </div>
+    </div>
+    <div class="px-hero-ring">
+        <div class="ring big" style="--p: {{ stats.avg }}; --c: #fff"><div class="ring-inner"><strong>{{ stats.avg }}%</strong><small>overall</small></div></div>
+    </div>
+</section>
+
+{# ---------- stat tiles ---------- #}
+<section class="px-stats">
+    <div class="px-stat" style="--tint: #f97316"><span class="px-stat-ic">{{ icon('flame', 20) }}</span><div><strong>{{ stats.streak }}<small> day{{ 's' if stats.streak != 1 }}</small></strong><span>Current streak</span></div></div>
+    <div class="px-stat" style="--tint: #3b82f6"><span class="px-stat-ic">{{ icon('play-circle', 20) }}</span><div><strong>{{ stats.active }}</strong><span>In progress</span></div></div>
+    <div class="px-stat" style="--tint: #10b981"><span class="px-stat-ic">{{ icon('check-circle', 20) }}</span><div><strong>{{ stats.lessons }}</strong><span>Lessons done</span></div></div>
+    <div class="px-stat" style="--tint: #a855f7"><span class="px-stat-ic">{{ icon('clock', 20) }}</span><div><strong>{{ stats.minutes|minutes or '0m' }}</strong><span>Time learned</span></div></div>
+    <div class="px-stat" style="--tint: #eab308"><span class="px-stat-ic">{{ icon('award', 20) }}</span><div><strong>{{ stats.completed }}</strong><span>Certificates</span></div></div>
+</section>
+
+{# ---------- continue card ---------- #}
+{% if hero %}
+{% set e = hero.e %}
+<a class="px-continue" href="{{ url_for('portal.lesson', id=e.course_id, lid=hero.next.id) }}" style="--h: {{ (e.category or 'General')|hue }}">
+    <span class="px-continue-cover" {% if e.cover_path %}style="background-image: url('{{ url_for('media.serve', kind='covers', name=e.cover_path) }}')"{% endif %}>
+        <span class="px-play">{{ icon('play', 22) }}</span>
+    </span>
+    <span class="px-continue-body">
+        <span class="px-kicker">{{ icon('zap', 13) }} Continue where you left off</span>
+        <strong class="px-continue-title">{{ hero.next.title }}</strong>
+        <span class="muted small">{{ e.title }}{% if hero.next.duration_min %} · {{ hero.next.duration_min|minutes }}{% endif %}</span>
+        <span class="px-continue-progress">{{ progress(e.progress) }}<b>{{ e.progress }}%</b></span>
+    </span>
+    <span class="px-continue-go">{{ icon('arrow-right', 20) }}</span>
+</a>
+{% endif %}
+
+<div class="portal-grid">
+    <section>
+        <div class="section-head"><h2>My courses <span class="px-count">{{ cards|length }}</span></h2><a class="link" href="{{ url_for('public.catalog') }}">Find more {{ icon('arrow-right', 15) }}</a></div>
+        <div class="px-course-grid">
+        {% for card in cards %}
+        {% set e = card.e %}
+        <article class="px-course {{ 'is-done' if e.status == 'Completed' }}" style="--h: {{ (e.category or 'General')|hue }}">
+            <a class="px-course-cover" href="{{ url_for('portal.course', id=e.course_id) }}" {% if e.cover_path %}style="background-image: url('{{ url_for('media.serve', kind='covers', name=e.cover_path) }}')"{% endif %}>
+                {% if not e.cover_path %}<span class="px-cover-icon">{{ icon('award' if e.status == 'Completed' else 'book', 34) }}</span>{% endif %}
+                <span class="px-cover-tag">{{ e.category or 'General' }}</span>
+                {% if e.status == 'Completed' %}<span class="px-cover-done">{{ icon('check', 13) }} Completed</span>{% endif %}
+            </a>
+            <div class="px-course-body">
+                {% if e.payment_status == 'Pending' %}<a class="badge badge-draft" href="{{ url_for('portal.payments') }}">Payment pending</a>{% endif %}
+                <h3><a href="{{ url_for('portal.course', id=e.course_id) }}">{{ e.title }}</a></h3>
+                <p class="muted small">{{ icon('user', 13) }} {{ e.instructor }} · {{ e.lessons_count }} lessons · {{ e.level }}</p>
+                <div class="px-course-progress">{{ progress(e.progress) }}<b>{{ e.progress }}%</b></div>
+                {% if card.next %}<p class="small next-up">{{ icon('play', 12) }} Next: <strong>{{ card.next.title }}</strong></p>{% endif %}
+            </div>
+            <div class="px-course-foot">
+                {% if e.status == 'Completed' and e.certificate_code %}
+                    <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('public.certificate', enrollment_id=e.id) }}">{{ icon('award', 15) }}<span>View certificate</span></a>
+                {% elif card.next %}
+                    <a class="btn btn-primary btn-sm btn-block" href="{{ url_for('portal.lesson', id=e.course_id, lid=card.next.id) }}">{{ icon('play', 14) }}<span>{{ 'Start' if e.progress == 0 else 'Continue' }}</span></a>
+                {% else %}
+                    <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('portal.course', id=e.course_id) }}">Open course</a>
+                {% endif %}
+            </div>
+        </article>
+        {% else %}
+        <div class="panel px-empty">{{ empty_state('book', "You haven't enrolled in any course yet", 'Browse the catalog and enroll in your first course.', url_for('public.catalog'), 'Browse courses') }}</div>
+        {% endfor %}
+        </div>
+
+        {# ---------- achievements ---------- #}
+        <div class="section-head mt-lg"><h2>Achievements <span class="px-count">{{ badges|selectattr('earned')|list|length }}/{{ badges|length }}</span></h2></div>
+        <div class="px-badges">
+            {% for b in badges %}
+            <div class="px-badge {{ 'earned' if b.earned }}" title="{{ b.desc }}">
+                <span class="px-badge-ic">{{ icon(b.icon if b.earned else 'lock', 22) }}</span>
+                <strong>{{ b.title }}</strong>
+                <small>{{ b.desc }}</small>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <aside>
+        {# ---------- weekly activity ---------- #}
+        <div class="panel px-week">
+            <div class="panel-head"><h3>{{ icon('activity', 18) }} This week</h3><span class="muted small">{{ week|sum(attribute='count') }} lesson{{ 's' if week|sum(attribute='count') != 1 }}</span></div>
+            <div class="px-bars">
+                {% for d in week %}
+                <div class="px-bar {{ 'today' if d.today }} {{ 'zero' if not d.count }}" title="{{ d.count }} lesson{{ 's' if d.count != 1 }}">
+                    <span class="px-bar-val">{{ d.count or '' }}</span>
+                    <span class="px-bar-fill" style="height: {{ [d.pct, 6]|max }}%"></span>
+                    <span class="px-bar-lbl">{{ d.label }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="muted tiny px-week-note">{% if stats.streak %}{{ icon('flame', 12) }} {{ stats.streak }}-day streak. Finish a lesson today to keep it.{% else %}Complete a lesson today to start a streak.{% endif %}</p>
+        </div>
+
+        {% if sessions %}
+        <div class="panel">
+            <div class="panel-head"><h3>{{ icon('video', 18) }} Live sessions</h3><a class="link small" href="{{ url_for('portal.calendar_view') }}">Calendar</a></div>
+            <ul class="agenda" style="margin:0 -22px">
+            {% for s in sessions %}
+                <li><span class="date-box"><small>{{ s.starts_at|datefmt('%b') }}</small><b>{{ s.starts_at|datefmt('%d') }}</b></span>
+                    <div class="grow"><strong class="small">{{ s.title }}</strong><div class="muted tiny">{{ s.starts_at[11:16] }} · {{ s.course }}</div></div>
+                    {% if s.meeting_url %}<a class="btn btn-soft btn-sm" href="{{ s.meeting_url }}" target="_blank" rel="noopener">Join</a>{% endif %}</li>
+            {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        {% if due %}
+        <div class="panel">
+            <div class="panel-head"><h3>{{ icon('file', 18) }} Due soon</h3></div>
+            {% for a in due %}
+            <a class="list-row compact" href="{{ url_for('portal.assignment', aid=a.id) }}">
+                <span class="date-chip"><b>{{ a.due_date|datefmt('%d') }}</b>{{ a.due_date|datefmt('%b') }}</span>
+                <span class="grow truncate"><strong class="small">{{ a.title }}</strong><br><small class="muted">{{ a.course }}</small></span>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% if waitlisted %}
+        <div class="panel">
+            <div class="panel-head"><h3>{{ icon('hourglass', 18) }} Waitlists</h3></div>
+            {% for w in waitlisted %}<a class="list-row compact" href="{{ url_for('public.course', id=w.course_id) }}"><span class="grow truncate small">{{ w.title }}</span><span class="muted tiny">since {{ w.created_at|datefmt }}</span></a>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="panel">
+            <div class="panel-head"><h3>{{ icon('megaphone', 18) }} Announcements</h3></div>
+            {% for a in announcements %}
+            <article class="announcement compact {{ 'pinned' if a.pinned }}">
+                <div class="ann-head"><strong>{% if a.pinned %}{{ icon('pin', 13) }} {% endif %}{{ a.title }}</strong></div>
+                <p class="small">{{ a.body|truncate(160)|nl2br }}</p>
+                <p class="muted tiny">{{ a.course_title or 'All students' }} · {{ a.created_at|timeago }}</p>
+            </article>
+            {% else %}<p class="muted small">No announcements right now.</p>{% endfor %}
+        </div>
+        <a class="px-cert-cta" href="{{ url_for('portal.certificates') }}">
+            <span class="px-stat-ic">{{ icon('award', 20) }}</span>
+            <span class="grow"><strong>My certificates</strong><small>{{ stats.completed }} earned · verifiable online</small></span>
+            {{ icon('chevron-right', 18) }}
+        </a>
+    </aside>
+</div>
+
+{% if recommended %}
+<section class="section">
+    <div class="section-head"><h2>{{ icon('sparkles', 20) }} Recommended for you</h2></div>
+    <div class="course-grid">{% for c in recommended %}{{ course_card(c, url_for('public.course', id=c.id)) }}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon, calendar_grid %}
+{% block title %}Calendar{% endblock %}
+{% block content %}
+<section class="px-page-hero" style="--tint: #3b82f6">
+    <span class="px-page-ic">{{ icon('calendar', 26) }}</span>
+    <div><h1>My calendar</h1><p>Live sessions, deadlines and course dates for your courses.</p></div>
+</section>
+<div class="grid-2-1">
+    {{ calendar_grid(weeks, title, prev, next, 'portal.calendar_view') }}
+    {% include "_agenda.html" %}
+</div>
+{% endblock %}

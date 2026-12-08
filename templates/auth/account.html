@@ -1,0 +1,87 @@
+{% extends layout %}
+{% from "macros.html" import icon, avatar, role_badge %}
+{% block title %}My account{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Account</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>My account</h1>
+        <p class="muted">Manage your profile and security settings.</p>
+    </div>
+</div>
+
+<div class="grid-1-2">
+    <section class="panel center">
+        {{ avatar(user.full_name or user.username, 'xl', user.avatar_path) }}
+        <h2 class="mt">{{ user.full_name or user.username }}</h2>
+        <p class="muted">@{{ user.username }}</p>
+        <div class="mt">{{ role_badge(user.role) }}</div>
+        <dl class="facts">
+            <div><dt>Member since</dt><dd>{{ user.created_at|datefmt }}</dd></div>
+            <div><dt>Last login</dt><dd>{{ user.last_login|datefmt('%d %b %Y, %H:%M') }}</dd></div>
+            {% if student %}<div><dt>Student ID</dt><dd>#{{ student.id }}</dd></div>{% endif %}
+        </dl>
+        <form method="POST" enctype="multipart/form-data" class="stack-sm mt">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="avatar">
+            <label class="btn btn-soft btn-block" style="cursor:pointer">{{ icon('upload', 16) }}<span>{{ 'Change photo' if user.avatar_path else 'Upload photo' }}</span>
+                <input type="file" name="avatar" accept="image/*" hidden onchange="this.form.submit()"></label>
+        </form>
+        {% if user.avatar_path %}
+        <form method="POST" class="mt"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="remove_avatar">
+            <button class="btn btn-ghost btn-sm" type="submit">Remove photo</button></form>
+        {% endif %}
+    </section>
+
+    <div>
+        <form method="POST" class="panel">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="profile">
+            <div class="panel-head"><h3>{{ icon('user', 18) }} Profile</h3></div>
+            <div class="stack">
+                <div class="row-2">
+                    <label class="field"><span>Full name</span><input type="text" name="full_name" value="{{ user.full_name or '' }}" required></label>
+                    <label class="field"><span>Email</span><input type="email" name="email" value="{{ user.email }}" required></label>
+                </div>
+                {% if student %}
+                <label class="field"><span>Phone</span><input type="tel" name="phone" value="{{ student.phone if student.phone != '—' }}"></label>
+                {% endif %}
+            </div>
+            <div class="form-actions"><button type="submit" class="btn btn-primary">{{ icon('check', 16) }}<span>Save profile</span></button></div>
+        </form>
+
+        <form method="POST" class="panel">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="password">
+            <div class="panel-head"><h3>{{ icon('lock', 18) }} Change password</h3></div>
+            <div class="stack">
+                <label class="field"><span>Current password</span><input type="password" name="current_password" required autocomplete="current-password"></label>
+                <div class="row-2">
+                    <label class="field"><span>New password</span><input type="password" name="new_password" minlength="8" required autocomplete="new-password"></label>
+                    <label class="field"><span>Confirm new password</span><input type="password" name="confirm_password" minlength="8" required autocomplete="new-password"></label>
+                </div>
+            </div>
+            <p class="muted small mt">At least 8 characters, including a letter and a number.</p>
+            <div class="form-actions"><button type="submit" class="btn btn-primary">{{ icon('key', 16) }}<span>Update password</span></button></div>
+        </form>
+
+        <div class="panel">
+            <div class="panel-head"><div><h3>{{ icon('zap', 18) }} API access</h3><p class="muted small">Personal token for the JSON API at <code>/api/v1/</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code>.</p></div>
+                {% if user.api_token_hash %}<span class="pill-ok">Active</span>{% endif %}</div>
+            <div class="row-actions left">
+                <form method="POST" class="inline-form" {% if user.api_token_hash %}data-confirm="Generate a new token? The current one will stop working."{% endif %}>
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="api_token">
+                    <button class="btn btn-soft btn-sm" type="submit">{{ icon('key', 15) }}<span>{{ 'Regenerate token' if user.api_token_hash else 'Generate token' }}</span></button>
+                </form>
+                {% if user.api_token_hash %}
+                <form method="POST" class="inline-form" data-confirm="Revoke your API token?">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="revoke_token">
+                    <button class="btn btn-danger-ghost btn-sm" type="submit">Revoke</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

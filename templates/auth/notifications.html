@@ -1,0 +1,23 @@
+{% extends layout %}
+{% from "macros.html" import icon, empty_state %}
+{% block title %}Notifications{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Notifications</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div><h1>Notifications</h1><p class="muted">Updates about your courses, grades, payments and questions.</p></div>
+    {% if unread_count %}<div class="actions">
+        <form method="POST" action="{{ url_for('auth.notifications_read_all') }}" class="inline-form"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-ghost" type="submit">{{ icon('check', 16) }}<span>Mark all as read</span></button></form></div>{% endif %}
+</div>
+<div class="panel notif-list" style="padding:0">
+    {% for n in items %}
+    <a class="notif-item {{ 'unread' if not n.read_at }}" href="{{ url_for('auth.notification_open', id=n.id) }}">
+        <span class="item-icon">{{ icon('bell', 17) }}</span>
+        <div class="grow"><strong>{{ n.title }}</strong>{% if n.body %}<span>{{ n.body }}</span>{% endif %}</div>
+        <small class="muted nowrap">{{ n.created_at|timeago }}</small>
+    </a>
+    {% else %}
+        {{ empty_state('bell', 'No notifications yet', "You'll see updates about your courses here.") }}
+    {% endfor %}
+</div>
+{% endblock %}

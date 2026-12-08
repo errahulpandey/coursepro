@@ -1,0 +1,142 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, badge, stars %}
+{% block title %}Dashboard{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Dashboard</span>{% endblock %}
+
+{% block content %}
+<section class="welcome">
+    <div>
+        <p class="eyebrow">{{ now.strftime('%A, %d %B %Y') }}</p>
+        {% set h = now.hour %}
+        <h1>Good {{ 'morning' if h < 12 else 'afternoon' if h < 17 else 'evening' }}, {{ (current_user.full_name or current_user.username).split(' ')[0] }} 👋</h1>
+        <p class="muted">Here's what's happening across {{ site.site_name }} today.</p>
+    </div>
+    <div class="welcome-actions">
+        <a class="btn btn-light" href="{{ url_for('admin.student_new') }}">{{ icon('user', 16) }}<span>Add student</span></a>
+        <a class="btn btn-light" href="{{ url_for('admin.reports') }}">{{ icon('chart', 16) }}<span>Reports</span></a>
+        <a class="btn btn-white" href="{{ url_for('admin.course_new') }}">{{ icon('plus', 16) }}<span>New course</span></a>
+    </div>
+</section>
+
+{% if stats.pending_count %}
+<a class="alert-bar" href="{{ url_for('admin.enrollments', payment='Pending') }}">
+    {{ icon('card', 18) }}
+    <span><strong>{{ stats.pending_count }} payment{{ 's' if stats.pending_count != 1 }} pending</strong> totalling {{ stats.pending_amount|amount }}. Review and confirm.</span>
+    {{ icon('arrow-right', 16) }}
+</a>
+{% endif %}
+
+<section class="todo-grid">
+    <a class="todo {{ 'zero' if not todo.grading }}" href="{{ url_for('admin.grading') }}"><span class="item-icon amber">{{ icon('quiz', 18) }}</span><div><strong>{{ todo.grading }}</strong><span>to grade</span></div></a>
+    <a class="todo {{ 'zero' if not todo.questions }}" href="{{ url_for('admin.qa') }}"><span class="item-icon">{{ icon('message', 18) }}</span><div><strong>{{ todo.questions }}</strong><span>unanswered questions</span></div></a>
+    <a class="todo {{ 'zero' if not todo.waitlist }}" href="{{ url_for('admin.courses') }}"><span class="item-icon red">{{ icon('hourglass', 18) }}</span><div><strong>{{ todo.waitlist }}</strong><span>on waitlists</span></div></a>
+    {% if is_admin %}<a class="todo {{ 'zero' if not todo.pending_payments }}" href="{{ url_for('admin.payments', status='pending') }}"><span class="item-icon green">{{ icon('wallet', 18) }}</span><div><strong>{{ todo.pending_payments }}</strong><span>payments to confirm</span></div></a>
+    {% else %}<a class="todo" href="{{ url_for('admin.calendar_view') }}"><span class="item-icon green">{{ icon('calendar', 18) }}</span><div><strong>{{ sessions|length }}</strong><span>upcoming sessions</span></div></a>{% endif %}
+</section>
+
+<section class="stats">
+    <a class="stat" href="{{ url_for('admin.courses') }}" style="--accent: var(--blue)">
+        <div class="stat-icon">{{ icon('book', 22) }}</div>
+        <div><p class="stat-label">Courses</p><p class="stat-value" data-count="{{ stats.courses }}">{{ stats.courses }}</p><p class="stat-sub">{{ stats.active_courses }} published</p></div>
+    </a>
+    <a class="stat" href="{{ url_for('admin.students') }}" style="--accent: var(--violet)">
+        <div class="stat-icon">{{ icon('users', 22) }}</div>
+        <div><p class="stat-label">Students</p><p class="stat-value" data-count="{{ stats.students }}">{{ stats.students }}</p><p class="stat-sub"><span class="up">+{{ stats.new_students }}</span> in last 30 days</p></div>
+    </a>
+    <a class="stat" href="{{ url_for('admin.enrollments') }}" style="--accent: var(--teal)">
+        <div class="stat-icon">{{ icon('clipboard', 22) }}</div>
+        <div><p class="stat-label">Enrollments</p><p class="stat-value" data-count="{{ stats.enrollments }}">{{ stats.enrollments }}</p><p class="stat-sub">{{ stats.active_enrollments }} active · {{ stats.completed }} completed</p></div>
+    </a>
+    <a class="stat" href="{{ url_for('admin.reports') }}" style="--accent: var(--amber)">
+        <div class="stat-icon">{{ icon('wallet', 22) }}</div>
+        <div><p class="stat-label">Revenue collected</p><p class="stat-value">{{ stats.revenue|amount }}</p><p class="stat-sub">{{ stats.pending_amount|amount }} pending</p></div>
+    </a>
+</section>
+
+<section class="grid-2-1">
+    <div class="panel">
+        <div class="panel-head">
+            <div><h3>Enrollment activity</h3><p class="muted small">New enrollments over the last 14 days</p></div>
+            <span class="chip">{{ trend|sum(attribute='count') }} total</span>
+        </div>
+        <div class="bar-chart">
+            {% for d in trend %}
+            <div class="bar-col" title="{{ d.label }}: {{ d.count }}">
+                <div class="bar-track"><div class="bar" style="--h: {{ (d.count / trend_max * 100)|round(1) }}%">{% if d.count %}<span class="bar-val">{{ d.count }}</span>{% endif %}</div></div>
+                <span class="bar-label">{{ d.label.split(' ')[0] }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head"><h3>Learning health</h3></div>
+        <div class="rings">
+            <div class="ring" style="--p: {{ stats.completion_rate }}; --c: var(--green)"><div class="ring-inner"><strong>{{ stats.completion_rate }}%</strong><small>Completion</small></div></div>
+            <div class="ring" style="--p: {{ stats.avg_progress }}; --c: var(--blue)"><div class="ring-inner"><strong>{{ stats.avg_progress }}%</strong><small>Avg progress</small></div></div>
+        </div>
+        <div class="mini-kpis">
+            <a href="{{ url_for('admin.reviews') }}"><span>{{ icon('star', 16) }} Avg rating</span><strong>{{ stats.rating or '—' }}</strong></a>
+            <a href="{{ url_for('admin.reviews') }}"><span>{{ icon('megaphone', 16) }} Reviews</span><strong>{{ stats.reviews }}</strong></a>
+        </div>
+    </div>
+</section>
+
+<section class="grid-3">
+    <div class="panel">
+        <div class="panel-head"><h3>Top courses</h3><a class="link small" href="{{ url_for('admin.courses', sort='popular') }}">All {{ icon('arrow-right', 14) }}</a></div>
+        {% for c in top_courses %}
+        {% set pct = ((c.enrolled / c.capacity * 100) if c.capacity else 0)|round|int %}
+        <a class="list-row" href="{{ url_for('admin.course_detail', id=c.id) }}">
+            <span class="rank">{{ loop.index }}</span>
+            <div class="grow"><strong class="truncate">{{ c.title }}</strong><div class="mini-progress"><span style="width: {{ [pct, 100]|min }}%"></span></div></div>
+            <span class="muted tiny nowrap">{{ c.enrolled }}/{{ c.capacity }}</span>
+        </a>
+        {% else %}<p class="muted">No courses yet.</p>{% endfor %}
+    </div>
+
+    <div class="panel">
+        <div class="panel-head"><h3>Recent enrollments</h3><a class="link small" href="{{ url_for('admin.enrollments') }}">All {{ icon('arrow-right', 14) }}</a></div>
+        {% for r in recent %}
+        <div class="list-row">
+            {{ avatar(r.name, 'sm') }}
+            <div class="grow">
+                <a href="{{ url_for('admin.student_detail', id=r.student_id) }}"><strong>{{ r.name }}</strong></a>
+                <p class="muted tiny truncate">{{ r.title }}</p>
+            </div>
+            <div class="right">{{ badge(r.payment_status) }}<p class="muted tiny">{{ r.enrollment_date|timeago }}</p></div>
+        </div>
+        {% else %}<p class="muted">No enrollments yet.</p>{% endfor %}
+    </div>
+
+    <div class="panel">
+        {% if sessions %}
+        <div class="panel-head"><h3>{{ icon('video', 18) }} Upcoming live sessions</h3><a class="link small" href="{{ url_for('admin.calendar_view') }}">Calendar {{ icon('arrow-right', 14) }}</a></div>
+        {% for s in sessions %}
+        <a class="list-row compact" href="{{ url_for('admin.session_attendance', sid=s.id) }}">
+            <span class="date-chip"><b>{{ s.starts_at|datefmt('%d') }}</b>{{ s.starts_at|datefmt('%b') }}</span>
+            <span class="grow truncate"><strong>{{ s.title }}</strong><br><small class="muted">{{ s.starts_at[11:16] }} · {{ s.course }}</small></span>
+        </a>
+        {% endfor %}
+        <hr>
+        {% endif %}
+        {% if activity %}
+        <div class="panel-head"><h3>Recent activity</h3>{% if is_admin %}<a class="link small" href="{{ url_for('admin.activity') }}">All {{ icon('arrow-right', 14) }}</a>{% endif %}</div>
+        <ul class="timeline">
+            {% for a in activity %}
+            <li><span class="tl-dot"></span><div><p><strong>{{ a.username }}</strong> {{ a.action }}{% if a.details %} <span class="muted">· {{ a.details }}</span>{% endif %}</p><small class="muted">{{ a.created_at|timeago }}</small></div></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if upcoming %}
+        <h4 class="subhead">{{ icon('calendar', 15) }} Upcoming starts</h4>
+        {% for c in upcoming %}
+        <a class="list-row compact" href="{{ url_for('admin.course_detail', id=c.id) }}">
+            <span class="date-chip"><b>{{ c.start_date|datefmt('%d') }}</b>{{ c.start_date|datefmt('%b') }}</span>
+            <span class="grow truncate">{{ c.title }}</span>
+        </a>
+        {% endfor %}
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

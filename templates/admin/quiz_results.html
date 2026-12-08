@@ -1,0 +1,27 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, empty_state %}
+{% block title %}Results · {{ quiz.title }}{% endblock %}
+{% block crumbs %}
+<span>{{ icon('chevron-right', 14) }}</span><a class="truncate" href="{{ url_for('admin.course_detail', id=course.id, tab='assessments') }}">{{ course.title }}</a>
+<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.quiz_edit', qid=quiz.id) }}">{{ quiz.title }}</a>
+<span>{{ icon('chevron-right', 14) }}</span><span>Results</span>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div><h1>Quiz results</h1><p class="muted">{{ quiz.title }} · pass mark {{ quiz.pass_mark }}%</p></div>
+    <div class="actions"><a class="btn btn-ghost" href="{{ url_for('admin.quiz_edit', qid=quiz.id) }}">{{ icon('edit', 16) }}<span>Edit quiz</span></a></div>
+</div>
+<div class="panel">
+    {% if attempts %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Student</th><th>Score</th><th>Percent</th><th>Result</th><th>When</th></tr></thead>
+        <tbody>{% for a in attempts %}
+        <tr><td><span class="person">{{ avatar(a.name, 'sm') }}<span><strong>{{ a.name }}</strong><small class="muted">{{ a.email }}</small></span></span></td>
+            <td>{{ a.score }}/{{ a.total }}</td><td><strong>{{ a.percent|round|int }}%</strong></td>
+            <td>{% if a.passed %}<span class="pill-ok">Passed</span>{% else %}<span class="pill-bad">Not passed</span>{% endif %}</td>
+            <td class="muted nowrap">{{ a.created_at|timeago }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state('chart', 'No attempts yet', 'Results appear here once students take the quiz.') }}{% endif %}
+</div>
+{% endblock %}

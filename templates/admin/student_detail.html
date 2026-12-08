@@ -1,0 +1,89 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, stars, post_button, delete_button, empty_state %}
+{% block title %}{{ student.name }}{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.students') }}">Students</a><span>{{ icon('chevron-right', 14) }}</span><span>{{ student.name }}</span>{% endblock %}
+
+{% block content %}
+{% set active = enrolled|rejectattr('status', 'equalto', 'Dropped')|list %}
+{% set completed = enrolled|selectattr('status', 'equalto', 'Completed')|list %}
+{% set avg = ((active|sum(attribute='progress')) / (active|length))|round|int if active else 0 %}
+{% set paid = enrolled|selectattr('payment_status', 'equalto', 'Paid')|sum(attribute='amount') %}
+
+<section class="profile-card">
+    {{ avatar(student.name, 'xl') }}
+    <div class="grow">
+        <h1>{{ student.name }}</h1>
+        <div class="hero-meta dark">
+            <span>{{ icon('mail', 16) }} <a href="mailto:{{ student.email }}">{{ student.email }}</a></span>
+            <span>{{ icon('phone', 16) }} {{ student.phone }}</span>
+            <span>{{ icon('calendar', 16) }} Joined {{ student.created_at|datefmt }}</span>
+        </div>
+        <p class="mt small">
+            {% if account %}
+                {{ icon('unlock', 14) }} Portal login: <strong>@{{ account.username }}</strong>
+                <span class="muted">· last login {{ account.last_login|timeago or 'never' }}</span>
+            {% else %}
+                <span class="muted">{{ icon('lock', 14) }} No portal login yet</span>
+            {% endif %}
+        </p>
+    </div>
+    <div class="actions">
+        {% if not account %}{{ post_button(url_for('admin.student_create_login', id=student.id), 'Create portal login', 'key', 'btn-soft', 'Create a portal login with a temporary password for ' ~ student.name ~ '?') }}{% endif %}
+        <a class="btn btn-ghost" href="{{ url_for('admin.student_report', id=student.id) }}" target="_blank">{{ icon('printer', 16) }}<span>Report</span></a>
+        <a class="btn btn-ghost" href="{{ url_for('admin.student_edit', id=student.id) }}">{{ icon('edit', 16) }}<span>Edit</span></a>
+        {% if is_admin %}{{ delete_button(url_for('admin.student_delete', id=student.id), 'Delete', 'Delete ' ~ student.name ~ ', their enrollments and portal login?') }}{% endif %}
+    </div>
+</section>
+
+<section class="stats">
+    <div class="stat" style="--accent: var(--blue)"><div class="stat-icon">{{ icon('book', 22) }}</div><div><p class="stat-label">Courses</p><p class="stat-value">{{ active|length }}</p></div></div>
+    <div class="stat" style="--accent: var(--teal)"><div class="stat-icon">{{ icon('trend', 22) }}</div><div><p class="stat-label">Avg progress</p><p class="stat-value">{{ avg }}%</p></div></div>
+    <div class="stat" style="--accent: var(--green)"><div class="stat-icon">{{ icon('award', 22) }}</div><div><p class="stat-label">Certificates</p><p class="stat-value">{{ completed|length }}</p></div></div>
+    <div class="stat" style="--accent: var(--amber)"><div class="stat-icon">{{ icon('wallet', 22) }}</div><div><p class="stat-label">Total paid</p><p class="stat-value">{{ paid|amount }}</p></div></div>
+</section>
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Enrollments</h3>
+        {% if available %}
+        <form method="POST" action="{{ url_for('admin.enrollments') }}" class="inline-enroll">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="student_id" value="{{ student.id }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <select name="course_id" required><option value="">Enroll in a course…</option>{% for c in available %}<option value="{{ c.id }}">{{ c.title }}</option>{% endfor %}</select>
+            <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 16) }}<span>Enroll</span></button>
+        </form>
+        {% endif %}
+    </div>
+    {% if enrolled %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Course</th><th>Enrolled</th><th>Status</th><th>Payment</th><th>Progress</th><th>Grade</th><th></th></tr></thead>
+            <tbody>
+            {% for e in enrolled %}
+            <tr>
+                <td><a class="link-strong" href="{{ url_for('admin.course_detail', id=e.course_id) }}">{{ e.title }}</a><small class="muted block">{{ e.category }} · {{ e.level }} · {{ e.instructor }}</small></td>
+                <td class="muted nowrap">{{ e.enrollment_date|datefmt }}</td>
+                {% include "admin/_enrollment_cells.html" %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}{{ empty_state('book', 'Not enrolled yet', 'Pick a course above to enroll ' ~ student.name ~ '.') }}{% endif %}
+</div>
+
+{% if reviews %}
+<div class="panel">
+    <div class="panel-head"><h3>Reviews written</h3></div>
+    {% for r in reviews %}
+    <article class="review">
+        <div class="grow">
+            <div class="review-head"><a class="link-strong" href="{{ url_for('admin.course_detail', id=r.course_id) }}">{{ r.title }}</a> {{ stars(r.rating, 13) }} <span class="muted tiny">{{ r.created_at|timeago }}</span></div>
+            {% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

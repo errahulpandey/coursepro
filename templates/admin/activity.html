@@ -1,0 +1,31 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, pagination, empty_state %}
+{% block title %}Activity log{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Activity log</span>{% endblock %}
+
+{% block content %}
+<div class="page-head"><div><h1>Activity log</h1><p class="muted">An audit trail of important actions across the platform.</p></div></div>
+
+<form class="toolbar" method="GET" data-autosubmit>
+    <div class="search-box">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Search actions, details or users…"></div>
+</form>
+
+<div class="panel">
+    {% if page.items %}
+    <ul class="timeline big">
+        {% for a in page.items %}
+        <li>
+            {{ avatar(a.username or 'system', 'sm') }}
+            <div class="grow">
+                <p><strong>{{ a.username or 'system' }}</strong> {{ a.action }}{% if a.details %} <span class="muted">· {{ a.details }}</span>{% endif %}</p>
+                <small class="muted">{{ a.created_at|datefmt('%d %b %Y, %H:%M') }} UTC · {{ a.created_at|timeago }}</small>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {{ pagination(page, 'events') }}
+    {% else %}
+        {{ empty_state('activity', 'No activity', 'Actions like creating courses or enrolling students will appear here.') }}
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon, empty_state %}
+{% block title %}Search lessons{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Search your lessons</h1><p class="muted">Find a topic across all courses you're enrolled in.</p></div></div>
+<form class="toolbar" method="GET"><div class="search-box grow">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="e.g. loops, recursion, CSS grid" autofocus></div><button class="btn btn-primary" type="submit">Search</button></form>
+{% if q %}
+<div class="panel">
+    {% for r in results %}
+    <a class="item-row" href="{{ url_for('portal.lesson', id=r.course_id, lid=r.id) }}">
+        <span class="item-icon">{{ icon('file', 17) }}</span>
+        <div class="grow"><h4>{{ r.title }}</h4><div class="meta"><span>{{ r.course }}</span><span>{{ r.module }}</span></div>
+            {% if r.content and q|lower in r.content|lower %}{% set i = (r.content|lower).find(q|lower) %}<p class="small muted">…{{ r.content[[i - 60, 0]|max:i + 100] }}…</p>{% endif %}</div>
+    </a>
+    {% else %}{{ empty_state('search', 'No matches', 'Try a different word.') }}{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

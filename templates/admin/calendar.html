@@ -1,0 +1,11 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, calendar_grid %}
+{% block title %}Calendar{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Calendar</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Calendar</h1><p class="muted">Live sessions, assignment deadlines and course dates.</p></div></div>
+<div class="grid-2-1">
+    {{ calendar_grid(weeks, title, prev, next, 'admin.calendar_view') }}
+    {% include "_agenda.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "layouts/base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Admin login{% endblock %}
+{% block body_class %}admin-auth{% endblock %}
+
+{% block body %}
+<button class="icon-btn theme-toggle floating" data-theme-toggle aria-label="Toggle theme">
+    <span class="show-light">{{ icon('moon') }}</span><span class="show-dark">{{ icon('sun') }}</span>
+</button>
+<div class="auth admin-auth" id="main">
+    {% set hero_title = "Admin console" %}
+    {% set hero_points = ["Manage courses, lessons, quizzes and live sessions", "Grade work, answer questions and track attendance", "Payments, coupons, reports and settings"] %}
+    {% include "auth/_hero.html" %}
+
+    <section class="auth-main">
+        <div class="auth-card">
+            <a class="back-link" href="{{ url_for('public.landing') }}">{{ icon('arrow-left', 16) }} Back to site</a>
+            <nav class="login-switch" aria-label="Choose login">
+                <a href="{{ url_for('auth.login') }}">{{ icon('user', 15) }} Student login</a>
+                <a class="active" href="{{ url_for('auth.admin_login', next=next) }}">{{ icon('shield', 15) }} Admin login</a>
+            </nav>
+            <span class="admin-badge">{{ icon('shield', 13) }} Staff only</span>
+            <h1>Admin login</h1>
+            <p class="muted">For administrators and instructors. Students should use the student login.</p>
+
+            <form method="POST" class="stack">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                <label class="field">
+                    <span>Admin email or username</span>
+                    <div class="input-icon">{{ icon('user', 16) }}<input type="text" name="email" placeholder="admin@example.com" required autofocus autocomplete="username"></div>
+                </label>
+                <label class="field">
+                    <span>Password</span>
+                    <div class="input-icon">{{ icon('lock', 16) }}<input type="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+                        <button type="button" class="pw-toggle" aria-label="Show password">Show</button></div>
+                </label>
+                <div class="split">
+                    <span class="muted small">{{ icon('clock', 13) }} Session ends when the browser closes</span>
+                    <a class="link small" href="{{ url_for('auth.forgot_password', admin=1) }}">Forgot password?</a>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">{{ icon('shield', 16) }} Sign in to admin console</button>
+            </form>
+
+            <ul class="secure-list">
+                <li>{{ icon('lock', 13) }} Accounts lock for 15 minutes after 5 failed attempts</li>
+                <li>{{ icon('activity', 13) }} Admin sign-ins are recorded in the activity log</li>
+            </ul>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,165 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon, progress, avatar, file_list %}
+{% block title %}{{ lesson.title }} · {{ course.title }}{% endblock %}
+{% block main_class %}player-main{% endblock %}
+
+{% block content %}
+<div class="player">
+    <aside class="player-side" id="playerSide">
+        <div class="ps-head">
+            <a class="back-link" href="{{ url_for('portal.course', id=course.id) }}">{{ icon('arrow-left', 16) }} Course overview</a>
+            <h3>{{ course.title }}</h3>
+            <div class="px-side-progress">{{ progress(e.progress) }}<b>{{ e.progress }}%</b></div>
+        </div>
+        <nav class="ps-outline">
+            {% for m in outline %}
+            <div class="ps-module">
+                <p class="ps-module-title">{{ m.module.title }}</p>
+                {% for l in m.lessons %}
+                <a href="{{ url_for('portal.lesson', id=course.id, lid=l.id) }}" class="{{ 'current' if l.id == lesson.id }} {{ 'done' if l.done }} {{ 'lesson-lock' if l.locked }}">
+                    <span class="lesson-check">{{ icon('lock' if l.locked else ('check-circle' if l.done else ('play-circle' if l.video_url or l.video_path else 'circle')), 16) }}</span>
+                    <span class="grow">{{ l.title }}</span>
+                    {% if l.duration_min %}<span class="muted tiny">{{ l.duration_min|minutes }}</span>{% endif %}
+                </a>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </nav>
+    </aside>
+
+    <article class="player-content">
+        <div class="player-top">
+            <button class="btn btn-ghost btn-sm outline-toggle" data-toggle-class="outline-open">{{ icon('list', 16) }}<span>Lessons</span></button>
+            <span class="px-crumb"><span class="px-chip soft">Lesson {{ position }} / {{ total }}</span><span class="muted small">{{ module.title }}</span>{% if lesson.done %}<span class="pill-ok">{{ icon('check', 11) }} Completed</span>{% endif %}</span>
+        </div>
+
+        <div class="split">
+            <h1>{{ lesson.title }}</h1>
+            {% if not lesson.locked %}
+            <form method="POST" action="{{ url_for('portal.lesson_bookmark', lid=lesson.id) }}" class="inline-form">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost btn-sm {{ 'bookmark-on' if note and note.bookmarked }}" type="submit" title="{{ 'Remove bookmark' if note and note.bookmarked else 'Bookmark this lesson' }}">{{ icon('bookmark', 16) }}<span class="hide-mobile">{{ 'Bookmarked' if note and note.bookmarked else 'Bookmark' }}</span></button>
+            </form>
+            {% endif %}
+        </div>
+        {% if lesson.duration_min %}<p class="muted small">{{ icon('clock', 14) }} {{ lesson.duration_min|minutes }}</p>{% endif %}
+
+        {% if lesson.locked %}
+        <div class="panel locked-card">
+            <div class="big-icon">{{ icon('lock', 30) }}</div>
+            <h2>This lesson unlocks on {{ lesson.unlock_on|datefmt('%d %B %Y') }}</h2>
+            <p class="muted">Lessons in this course are released gradually. Come back {{ lesson.unlock_on|timeago }}.</p>
+        </div>
+        {% else %}
+        {% set embed = lesson.video_url|embed_url %}
+        {% if lesson.video_path %}
+        <div class="video-frame native">
+            <video src="{{ url_for('media.serve', kind='videos', name=lesson.video_path) }}" controls controlsList="nodownload" preload="metadata" playsinline data-lesson-video="{{ lesson.id }}"></video>
+        </div>
+        <div class="video-tools">
+            <span class="muted small">{{ icon('video', 13) }} {{ lesson.video_name }}</span>
+            <label class="speed">Speed
+                <select data-video-speed>{% for r in ['0.75', '1', '1.25', '1.5', '1.75', '2'] %}<option value="{{ r }}" {{ 'selected' if r == '1' }}>{{ r }}×</option>{% endfor %}</select></label>
+        </div>
+        {% elif embed %}
+        <div class="video-frame"><iframe src="{{ embed }}" title="{{ lesson.title }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+        {% elif lesson.video_url %}
+        <a class="video-link" href="{{ lesson.video_url }}" target="_blank" rel="noopener">{{ icon('play-circle', 28) }}<span>Open lesson video</span>{{ icon('external', 14) }}</a>
+        {% endif %}
+
+        <div class="lesson-body prose">
+            {% if lesson.content %}{{ lesson.content|markdown }}{% else %}<p class="muted">No written notes for this lesson.</p>{% endif %}
+        </div>
+
+        {% if lesson.notes_path %}
+        <section class="notes-viewer mt" id="lecture-notes">
+            <div class="split">
+                <h3 class="subhead">{{ icon('note', 16) }} Lecture notes</h3>
+                <div class="row-actions">
+                    <a class="btn btn-ghost btn-sm" href="{{ url_for('media.serve', kind='notes', name=lesson.notes_path) }}" target="_blank" rel="noopener">{{ icon('external', 14) }}<span>Open</span></a>
+                    <a class="btn btn-soft btn-sm" href="{{ url_for('media.serve', kind='notes', name=lesson.notes_path, download=1) }}">{{ icon('download', 14) }}<span>Download</span></a>
+                </div>
+            </div>
+            {% if lesson.notes_path.lower().endswith('.pdf') %}
+            <iframe class="pdf-frame" src="{{ url_for('media.serve', kind='notes', name=lesson.notes_path) }}#view=FitH" title="Lecture notes: {{ lesson.notes_name }}" loading="lazy"></iframe>
+            {% else %}
+            <p class="muted small">{{ lesson.notes_name }} · {{ lesson.notes_size|filesize }}. Download to open it.</p>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {% if lesson.files %}
+        <section class="mt">
+            <h3 class="subhead">{{ icon('paperclip', 16) }} Resources</h3>
+            {{ file_list(lesson.files) }}
+        </section>
+        {% endif %}
+        {% endif %}
+
+        <div class="lesson-nav">
+            {% if prev %}<a class="btn btn-ghost" href="{{ url_for('portal.lesson', id=course.id, lid=prev.id) }}">{{ icon('arrow-left', 16) }}<span class="hide-mobile">{{ prev.title|truncate(28) }}</span><span class="show-mobile">Previous</span></a>{% else %}<span></span>{% endif %}
+
+            {% if lesson.locked %}<span></span>{% else %}
+            <form method="POST" action="{{ url_for('portal.lesson_toggle', lid=lesson.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                {% if not lesson.done %}<input type="hidden" name="advance" value="1">{% endif %}
+                <button type="submit" class="btn {{ 'btn-soft' if lesson.done else 'btn-primary btn-lg' }}">
+                    {{ icon('check-circle' if lesson.done else 'check', 18) }}<span>{{ 'Completed · undo' if lesson.done else ('Complete & continue' if next else 'Mark as complete') }}</span>
+                </button>
+            </form>
+            {% endif %}
+
+            {% if next %}<a class="btn btn-ghost" href="{{ url_for('portal.lesson', id=course.id, lid=next.id) }}"><span class="hide-mobile">{{ next.title|truncate(28) }}</span><span class="show-mobile">Next</span>{{ icon('arrow-right', 16) }}</a>{% else %}<span></span>{% endif %}
+        </div>
+
+        {% if not lesson.locked %}
+        <div class="grid-1-1 mt">
+            <form method="POST" action="{{ url_for('portal.lesson_note', lid=lesson.id) }}" class="panel notes-box" id="notes" data-autosave>
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <div class="panel-head"><h3>{{ icon('note', 18) }} My notes</h3><span class="save-state" data-save-state>{% if note and note.body %}Saved {{ note.updated_at|timeago }}{% else %}Private to you{% endif %}</span></div>
+                <textarea name="body" placeholder="Jot down key points, questions or code snippets…">{{ note.body if note and note.body }}</textarea>
+                <div class="split mt"><a class="link small" href="{{ url_for('portal.notes') }}">All my notes</a><button class="btn btn-soft btn-sm" type="submit">Save note</button></div>
+            </form>
+
+            <section class="panel" id="qa">
+                <div class="panel-head"><h3>{{ icon('message', 18) }} Questions &amp; answers</h3><span class="muted small">{{ threads|length }}</span></div>
+                <form method="POST" action="{{ url_for('portal.lesson_ask', lid=lesson.id) }}" class="stack-sm">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <textarea name="body" rows="2" placeholder="Stuck? Ask the instructor or classmates…" required maxlength="4000"></textarea>
+                    <div class="right"><button class="btn btn-primary btn-sm" type="submit">{{ icon('send', 14) }}<span>Ask</span></button></div>
+                </form>
+            </section>
+        </div>
+        {% if threads %}
+        <div class="mt">
+            {% for t in threads %}
+            {% set q = t.q %}
+            <div class="qa-thread" id="qa-{{ q.id }}">
+                <div class="qa-msg">
+                    {{ avatar(q.author, 'sm', q.avatar_path) }}
+                    <div class="bubble"><strong>{{ q.author }}</strong>{% if q.author_role in ['admin', 'instructor'] %}<span class="staff-tag">Instructor</span>{% endif %}<span class="muted tiny"> · {{ q.created_at|timeago }}</span>
+                        <p>{{ q.body }}</p></div>
+                    {% if q.user_id == current_user.id %}<form method="POST" action="{{ url_for('portal.question_delete', qid=q.id) }}" class="inline-form" data-confirm="Delete your question?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn btn-danger-ghost btn-icon" title="Delete">{{ icon('trash', 14) }}</button></form>{% endif %}
+                </div>
+                {% if t.replies %}
+                <div class="qa-replies">
+                    {% for r in t.replies %}
+                    <div class="qa-msg">{{ avatar(r.author, 'xs', r.avatar_path) }}<div class="bubble"><strong class="small">{{ r.author }}</strong>{% if r.author_role in ['admin', 'instructor'] %}<span class="staff-tag">Instructor</span>{% endif %}<span class="muted tiny"> · {{ r.created_at|timeago }}</span><p class="small">{{ r.body }}</p></div></div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <form method="POST" action="{{ url_for('portal.lesson_ask', lid=lesson.id) }}" class="reply-form">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <input type="hidden" name="parent_id" value="{{ q.id }}">
+                    <input type="text" name="body" placeholder="Reply…" required maxlength="4000">
+                    <button class="btn btn-ghost btn-sm" type="submit">Reply</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endif %}
+    </article>
+</div>
+<div class="outline-backdrop" data-toggle-class="outline-open"></div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, badge, stars, seats, course_card, pagination, empty_state %}
+{% block title %}Courses{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Courses</span>{% endblock %}
+
+{% block content %}
+{% set filtered = q or category or level or status %}
+<div class="page-head">
+    <div><h1>Courses</h1><p class="muted">{{ page.total }} course{{ 's' if page.total != 1 }}{% if filtered %} matching your filters{% endif %}</p></div>
+    <div class="actions">
+        <div class="segmented">
+            <a class="{{ 'active' if view != 'table' }}" href="{{ url_with(view='grid') }}" title="Grid view">{{ icon('grid', 16) }}</a>
+            <a class="{{ 'active' if view == 'table' }}" href="{{ url_with(view='table') }}" title="Table view">{{ icon('list', 16) }}</a>
+        </div>
+        <a class="btn btn-ghost" href="{{ url_for('admin.export_csv', kind='courses') }}">{{ icon('download', 16) }}<span>Export</span></a>
+        <a class="btn btn-primary" href="{{ url_for('admin.course_new') }}">{{ icon('plus', 16) }}<span>New course</span></a>
+    </div>
+</div>
+
+<form class="toolbar" method="GET" data-autosubmit>
+    <input type="hidden" name="view" value="{{ view }}">
+    <div class="search-box">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Search title, instructor, description…"></div>
+    <select name="category"><option value="">All categories</option>{% for c in CATEGORIES %}<option {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}</select>
+    <select name="level"><option value="">All levels</option>{% for l in LEVELS %}<option {{ 'selected' if l == level }}>{{ l }}</option>{% endfor %}</select>
+    <select name="status"><option value="">Any status</option>{% for s in COURSE_STATUSES %}<option {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}</select>
+    <select name="sort">
+        {% for v, l in [('newest', 'Newest'), ('popular', 'Most popular'), ('rating', 'Top rated'), ('title', 'Title A–Z'), ('price', 'Price')] %}
+        <option value="{{ v }}" {{ 'selected' if sort == v }}>{{ l }}</option>{% endfor %}
+    </select>
+    {% if filtered %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.courses', view=view) }}">{{ icon('x', 14) }}<span>Clear</span></a>{% endif %}
+</form>
+
+{% if page.items %}
+    {% if view == 'table' %}
+    <div class="panel no-pad">
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Course</th><th>Status</th><th>Seats</th><th>Lessons</th><th>Rating</th><th>Price</th><th></th></tr></thead>
+                <tbody>
+                {% for c in page.items %}
+                <tr>
+                    <td><a class="link-strong" href="{{ url_for('admin.course_detail', id=c.id) }}">{{ c.title }}</a>
+                        <small class="muted block">{{ c.category }} · {{ c.level }} · {{ c.instructor }}</small></td>
+                    <td>{{ badge(c.status or 'Active') }}{% if c.featured %} <span class="chip tiny-chip">{{ icon('sparkles', 11) }}</span>{% endif %}</td>
+                    <td style="min-width: 150px">{{ seats(c.enrolled, c.capacity) }}</td>
+                    <td>{{ c.lessons_count }}</td>
+                    <td>{% if c.reviews_count %}{{ stars(c.rating, 12, true) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td><strong>{{ c.price|money }}</strong></td>
+                    <td class="row-actions">
+                        <a class="btn btn-ghost btn-icon" href="{{ url_for('admin.course_edit', id=c.id) }}" title="Edit">{{ icon('edit', 16) }}</a>
+                        <a class="btn btn-soft btn-sm" href="{{ url_for('admin.course_detail', id=c.id) }}">Manage</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="course-grid">
+        {% for c in page.items %}{{ course_card(c, url_for('admin.course_detail', id=c.id), show_status=true) }}{% endfor %}
+    </div>
+    {% endif %}
+    {{ pagination(page, 'courses') }}
+{% elif filtered %}
+    {{ empty_state('search', 'No matching courses', 'Try a different search term or clear the filters.') }}
+{% else %}
+    {{ empty_state('book', 'No courses yet', 'Create your first course, then add modules and lessons.', url_for('admin.course_new'), 'New course') }}
+{% endif %}
+{% endblock %}

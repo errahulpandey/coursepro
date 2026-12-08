@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Progress report · {{ student.name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>:root { --brand: {{ theme.primary }}; --brand-2: {{ theme.accent }}; }</style>
+</head>
+<body>
+{% from "macros.html" import icon %}
+<div class="doc-toolbar">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.student_detail', id=student.id) }}">{{ icon('arrow-left', 15) }}<span>Back</span></a>
+    <button class="btn btn-primary btn-sm" onclick="window.print()">{{ icon('printer', 15) }}<span>Print / save as PDF</span></button>
+</div>
+<article class="doc-page">
+    <header class="doc-head">
+        <div><p class="eyebrow">{{ site.site_name }}</p><h1>Student progress report</h1></div>
+        <div class="doc-meta">Generated {{ now.strftime('%d %b %Y, %H:%M') }}<br>Student #{{ student.id }}</div>
+    </header>
+    <div class="doc-grid">
+        <div><h4>Student</h4><strong>{{ student.name }}</strong><br><span class="small">{{ student.email }}{% if student.phone and student.phone != '—' %} · {{ student.phone }}{% endif %}</span></div>
+        <div><h4>Summary</h4>{{ courses|length }} course{{ 's' if courses|length != 1 }} · {{ courses|selectattr('e.status', 'equalto', 'Completed')|list|length }} completed</div>
+    </div>
+    {% for c in courses %}
+    {% set e = c.e %}
+    <section class="report-course">
+        <h3>{{ e.title }}</h3>
+        <p class="small muted">{{ e.instructor }} · enrolled {{ e.enrollment_date|datefmt }} · {{ e.status }}{% if e.completed_at %} on {{ e.completed_at|datefmt }}{% endif %}</p>
+        <table class="doc-table mt">
+            <tr><th>Progress</th><th>Score</th><th>Grade</th><th>Attendance</th><th>Certificate</th></tr>
+            <tr><td>{{ e.progress or 0 }}%</td><td>{{ (e.score ~ '%') if e.score is not none else '—' }}</td><td><strong>{{ e.grade or '—' }}</strong></td>
+                <td>{% set att = (c.attendance.get('Present', 0) + c.attendance.get('Late', 0)) %}{{ att }}/{{ c.sessions }} sessions</td>
+                <td>{{ e.certificate_code or '—' }}</td></tr>
+        </table>
+        {% if c.quizzes %}
+        <table class="doc-table mt"><tr><th>Quiz</th><th class="num">Best</th><th class="num">Attempts</th><th class="num">Result</th></tr>
+            {% for q in c.quizzes %}<tr><td>{{ q.title }}</td><td class="num">{{ (q.best|round|int ~ '%') if q.best is not none else '—' }}</td><td class="num">{{ q.attempts }}</td><td class="num">{{ ('Passed' if q.best >= q.pass_mark else 'Not passed') if q.best is not none else 'Not taken' }}</td></tr>{% endfor %}
+        </table>{% endif %}
+        {% if c.assignments %}
+        <table class="doc-table mt"><tr><th>Assignment</th><th>Due</th><th class="num">Score</th></tr>
+            {% for a in c.assignments %}<tr><td>{{ a.title }}</td><td>{{ a.due_date|datefmt if a.due_date else '—' }}</td><td class="num">{% if a.score is not none %}{{ a.score|round(1) }}/{{ a.max_points }}{% elif a.submitted_at %}Submitted{% else %}Missing{% endif %}</td></tr>{% endfor %}
+        </table>{% endif %}
+    </section>
+    {% else %}<p class="muted">No enrollments to report.</p>{% endfor %}
+</article>
+</body>
+</html>

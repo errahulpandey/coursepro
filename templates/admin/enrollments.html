@@ -1,0 +1,92 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, pagination, empty_state %}
+{% block title %}Enrollments{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Enrollments</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div><h1>Enrollments</h1><p class="muted">Enroll students, confirm payments and track progress.</p></div>
+    <div class="actions"><a class="btn btn-ghost" href="{{ url_for('admin.export_csv', kind='enrollments') }}">{{ icon('download', 16) }}<span>Export</span></a></div>
+</div>
+
+<div class="panel enroll-panel" id="enroll">
+    <div class="panel-head"><h3>{{ icon('plus', 18) }} New enrollment</h3></div>
+    {% if students and courses %}
+    <form method="POST" class="enroll-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label class="field"><span>Student</span>
+            <select name="student_id" required><option value="">Select student…</option>{% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+        <span class="enroll-arrow">{{ icon('arrow-right', 20) }}</span>
+        <label class="field"><span>Course</span>
+            <select name="course_id" required>
+                <option value="">Select course…</option>
+                {% for c in courses %}
+                {% set full = c.capacity and c.taken >= c.capacity %}
+                <option value="{{ c.id }}" {{ 'disabled' if full }}>{{ c.title }} · {{ c.price|money }} ({{ c.taken }}/{{ c.capacity }}){{ ' · FULL' if full }}{{ ' · ' ~ c.status if c.status != 'Active' }}</option>
+                {% endfor %}
+            </select></label>
+        <button type="submit" class="btn btn-primary">{{ icon('check', 16) }}<span>Enroll</span></button>
+    </form>
+    {% else %}
+    <p class="muted">You need at least one {% if not students %}<a class="link" href="{{ url_for('admin.student_new') }}">student</a>{% endif %}{% if not students and not courses %} and one {% endif %}{% if not courses %}<a class="link" href="{{ url_for('admin.course_new') }}">course</a>{% endif %} before you can enroll.</p>
+    {% endif %}
+</div>
+
+<nav class="tabs">
+    <a class="tab {{ 'active' if not status }}" href="{{ url_with(status=None, page=None) }}">All <span class="tab-count">{{ counts.values()|sum }}</span></a>
+    {% for s in ENROLLMENT_STATUSES %}<a class="tab {{ 'active' if status == s }}" href="{{ url_with(status=s, page=None) }}">{{ s }} <span class="tab-count">{{ counts.get(s, 0) }}</span></a>{% endfor %}
+</nav>
+
+<form class="toolbar" method="GET" data-autosubmit>
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <div class="search-box">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Search student, course or certificate code…"></div>
+    <select name="course"><option value="">All courses</option>{% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if course_id == c.id|string }}>{{ c.title }}</option>{% endfor %}</select>
+    <select name="payment"><option value="">Any payment</option>{% for p in PAYMENT_STATUSES %}<option {{ 'selected' if payment == p }}>{{ p }}</option>{% endfor %}</select>
+    {% if q or course_id or payment %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.enrollments', status=status or None) }}">{{ icon('x', 14) }}<span>Clear</span></a>{% endif %}
+</form>
+
+<form method="POST" action="{{ url_for('admin.enrollment_bulk') }}" id="bulkForm" data-confirm="Apply this action to all selected enrollments?">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+</form>
+
+<div class="panel no-pad">
+    {% if page.items %}
+    <div class="bulk-bar" id="bulkBar" hidden>
+        <span><strong id="bulkCount">0</strong> selected</span>
+        <select name="bulk_action" form="bulkForm" required>
+            <option value="">Bulk action…</option>
+            <option value="mark_paid">Mark payment as Paid</option>
+            <option value="complete">Mark as Completed</option>
+            <option value="drop">Mark as Dropped</option>
+            <option value="delete">Delete enrollments</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit" form="bulkForm">Apply</button>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr>
+                <th class="check-col"><input type="checkbox" id="selectAll" aria-label="Select all"></th>
+                <th>Student</th><th>Course</th><th>Date</th><th>Status</th><th>Payment</th><th>Progress</th><th>Grade</th><th></th>
+            </tr></thead>
+            <tbody>
+            {% for e in page.items %}
+            <tr>
+                <td class="check-col"><input type="checkbox" name="ids" value="{{ e.id }}" form="bulkForm" class="row-check" aria-label="Select"></td>
+                <td><a class="person" href="{{ url_for('admin.student_detail', id=e.student_id) }}">{{ avatar(e.name, 'sm') }}<span><strong>{{ e.name }}</strong><small class="muted">{{ e.email }}</small></span></a></td>
+                <td><a class="link-strong" href="{{ url_for('admin.course_detail', id=e.course_id) }}">{{ e.title }}</a><small class="muted block">{{ e.amount|money }}</small></td>
+                <td class="muted nowrap">{{ e.enrollment_date|datefmt }}</td>
+                {% include "admin/_enrollment_cells.html" %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="pad">{{ pagination(page, 'enrollments') }}</div>
+    {% elif q or status or course_id or payment %}
+        {{ empty_state('search', 'No matching enrollments', 'Try changing the filters.') }}
+    {% else %}
+        {{ empty_state('clipboard', 'No enrollments yet', 'Use the form above to enroll your first student.') }}
+    {% endif %}
+</div>
+{% endblock %}

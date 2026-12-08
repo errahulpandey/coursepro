@@ -1,0 +1,36 @@
+# --- Runtime data (never commit: contains user accounts, payments, secrets) ---
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+instance/
+uploads/
+backup/
+coursepro_backup_*.db
+data/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

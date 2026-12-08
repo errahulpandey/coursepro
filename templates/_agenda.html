@@ -1,0 +1,14 @@
+{% from "macros.html" import icon %}
+<div class="panel">
+    <div class="panel-head"><h3>{{ icon('clock', 18) }} Coming up this month</h3></div>
+    <ul class="agenda">
+    {% for e in upcoming %}
+        <li><span class="date-box"><small>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][e.day[5:7]|int - 1] }}</small><b>{{ e.day[8:10]|int }}</b></span>
+            <div class="grow"><a class="link-strong" href="{{ e.url }}">{{ e.title }}</a><div class="muted small">{{ e.sub }}{% if e.time %} · {{ e.time }}{% endif %}</div></div>
+            {% if e.meeting %}<a class="btn btn-soft btn-sm" href="{{ e.meeting }}" target="_blank" rel="noopener">Join</a>{% endif %}
+        </li>
+    {% else %}
+        <li class="muted small">Nothing scheduled for the rest of this month.</li>
+    {% endfor %}
+    </ul>
+</div>

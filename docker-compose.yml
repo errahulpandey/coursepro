@@ -1,0 +1,20 @@
+services:
+  coursepro:
+    build: .
+    image: coursepro:latest
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Database, uploads and the generated secret key live in the named volume below.
+      DATABASE_PATH: /data/course_management.db
+      UPLOAD_DIR: /data/uploads
+      INSTANCE_DIR: /data/instance
+    volumes:
+      - coursepro-data:/data
+    restart: unless-stopped
+
+volumes:
+  coursepro-data:

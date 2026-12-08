@@ -1,0 +1,29 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon %}
+{% block title %}{{ 'Edit student' if editing else 'New student' }}{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.students') }}">Students</a><span>{{ icon('chevron-right', 14) }}</span><span>{{ 'Edit' if editing else 'New' }}</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>{{ 'Edit student' if editing else 'Add a new student' }}</h1>
+        <p class="muted">{{ 'Update contact details. Changes also apply to their portal login.' if editing else 'Add a learner so you can enroll them in courses.' }}</p>
+    </div>
+</div>
+
+<form method="POST" class="form-card narrow">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-section">
+        <label class="field"><span>Full name *</span>
+            <div class="input-icon">{{ icon('user', 16) }}<input type="text" name="name" value="{{ student.name if student }}" placeholder="e.g. Priya Sharma" required></div></label>
+        <label class="field"><span>Email *</span>
+            <div class="input-icon">{{ icon('mail', 16) }}<input type="email" name="email" value="{{ student.email if student }}" placeholder="student@example.com" required></div></label>
+        <label class="field"><span>Phone *</span>
+            <div class="input-icon">{{ icon('phone', 16) }}<input type="tel" name="phone" value="{{ student.phone if student }}" placeholder="+91 98765 43210" required pattern="[0-9+\-\s()—]{1,20}" title="Digits, spaces, +, - and () only"></div></label>
+    </div>
+    <div class="form-actions">
+        <a class="btn btn-ghost" href="{{ url_for('admin.student_detail', id=student.id) if editing else url_for('admin.students') }}">Cancel</a>
+        <button type="submit" class="btn btn-primary">{{ icon('check', 16) }}<span>{{ 'Save changes' if editing else 'Add student' }}</span></button>
+    </div>
+</form>
+{% endblock %}

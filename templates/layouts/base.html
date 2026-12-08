@@ -1,0 +1,61 @@
+{% from "macros.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ site.tagline }}">
+    <title>{% block title %}{{ site.tagline }}{% endblock %} · {{ site.site_name }}</title>
+    <script>
+        (function () {
+            var t = localStorage.getItem("colorMode");
+            if (!t) {
+                var mode = "{{ site.color_mode or 'dark' }}";
+                t = mode === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : mode;
+            }
+            document.documentElement.setAttribute("data-theme", t);
+        })();
+    </script>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
+    <style>:root { --brand: {{ theme.primary }}; --brand-2: {{ theme.accent }}; }</style>
+    <meta name="theme-color" content="{{ theme.primary }}">
+    {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    {% block body %}{% endblock %}
+
+    <div class="toasts" id="toasts" aria-live="polite">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                {% set cat = category if category in ['success', 'error', 'warning', 'info'] else 'info' %}
+                <div class="toast toast-{{ cat }}{{ ' sticky' if 'token' in message|lower or 'password:' in message|lower }}" role="status">
+                    <span class="toast-icon">{{ icon({'success': 'check', 'error': 'alert', 'warning': 'alert', 'info': 'info'}[cat]) }}</span>
+                    <span class="toast-msg">{{ message }}</span>
+                    <button class="toast-close" type="button" aria-label="Dismiss">{{ icon('x', 14) }}</button>
+                </div>
+            {% endfor %}
+        {% endwith %}
+    </div>
+
+    <div class="modal" id="confirmModal" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+            <div class="modal-icon">{{ icon('alert', 24) }}</div>
+            <h3 id="confirmTitle">Please confirm</h3>
+            <p id="confirmText">Are you sure?</p>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" id="confirmCancel" type="button">Cancel</button>
+                <button class="btn btn-danger" id="confirmOk" type="button">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

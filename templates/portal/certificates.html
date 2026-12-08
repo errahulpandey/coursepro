@@ -1,0 +1,30 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon, empty_state %}
+{% block title %}My certificates{% endblock %}
+
+{% block content %}
+<section class="px-page-hero" style="--tint: #eab308">
+    <span class="px-page-ic">{{ icon('trophy', 28) }}</span>
+    <div><h1>My certificates</h1><p>Certificates you've earned by completing courses. Each one has a code anyone can verify.</p></div>
+    <div class="px-page-count"><strong>{{ certs|length }}</strong><span>earned</span></div>
+</section>
+
+{% if certs %}
+<div class="cert-grid">
+    {% for c in certs %}
+    <article class="cert-card">
+        <div class="cert-card-top"><span class="cert-seal">{{ icon('award', 30) }}</span><span class="cert-ribbon">Certificate of completion</span></div>
+        <div class="cert-card-body">
+            <h3>{{ c.title }}</h3>
+            <p class="muted small">Completed {{ c.completed_at|datefmt('%d %B %Y') }}{% if c.grade %} · Grade {{ c.grade }}{% endif %}</p>
+            <p class="cert-id"><code>{{ c.certificate_code }}</code>
+                <button class="btn btn-ghost btn-icon" data-copy="{{ url_for('public.verify_code', code=c.certificate_code, _external=True) }}" title="Copy verification link">{{ icon('copy', 15) }}</button></p>
+        </div>
+        <a class="btn btn-primary btn-block" href="{{ url_for('public.certificate', enrollment_id=c.id) }}">{{ icon('eye', 16) }}<span>View & print</span></a>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="panel">{{ empty_state('award', 'No certificates yet', 'Complete all lessons in a course to earn your first certificate.', url_for('portal.home'), 'Go to my courses') }}</div>
+{% endif %}
+{% endblock %}
