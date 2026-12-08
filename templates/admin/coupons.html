@@ -1,0 +1,49 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, post_button, delete_button, empty_state %}
+{% block title %}Coupons{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Coupons</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Coupons</h1><p class="muted">Discount codes students can apply at checkout.</p></div></div>
+<div class="grid-1-2 reverse">
+    <form method="POST" class="panel">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+        <div class="panel-head"><h3>{{ icon('tag', 18) }} {{ 'Edit coupon' if edit else 'New coupon' }}</h3>{% if edit %}<a class="link small" href="{{ url_for('admin.coupons') }}">Cancel</a>{% endif %}</div>
+        <div class="stack">
+            <label class="field"><span>Code</span><input type="text" name="code" value="{{ edit.code if edit }}" placeholder="WELCOME20" required style="text-transform:uppercase" maxlength="30"></label>
+            <div class="row-2">
+                <label class="field"><span>Type</span><select name="kind"><option value="percent" {{ 'selected' if edit and edit.kind == 'percent' }}>Percent off</option><option value="fixed" {{ 'selected' if edit and edit.kind == 'fixed' }}>Fixed amount ({{ site.currency }})</option></select></label>
+                <label class="field"><span>Value</span><input type="number" name="value" min="0.01" step="0.01" value="{{ edit.value if edit else 10 }}" required></label>
+            </div>
+            <div class="row-2">
+                <label class="field"><span>Max uses</span><input type="number" name="max_uses" min="0" value="{{ edit.max_uses if edit else 0 }}"><small class="muted">0 = unlimited</small></label>
+                <label class="field"><span>Expires on</span><input type="date" name="expires_at" value="{{ edit.expires_at if edit and edit.expires_at }}"></label>
+            </div>
+            <label class="field"><span>Limit to course</span><select name="course_id"><option value="">All courses</option>{% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if edit and edit.course_id == c.id }}>{{ c.title }}</option>{% endfor %}</select></label>
+            <label class="switch"><input type="checkbox" name="active" {{ 'checked' if not edit or edit.active }}><span class="slider"></span><span>Active</span></label>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>Save coupon</span></button></div>
+    </form>
+    <div class="panel">
+        {% if items %}
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>Code</th><th>Discount</th><th>Applies to</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+            <tbody>{% for k in items %}
+            <tr class="{{ 'row-muted' if not k.active }}">
+                <td><code>{{ k.code }}</code></td>
+                <td><strong>{{ (k.value|round(2)|string).rstrip('0').rstrip('.') ~ '%' if k.kind == 'percent' else k.value|money }}</strong>{% if k.saved %}<div class="muted tiny">{{ k.saved|money }} saved</div>{% endif %}</td>
+                <td class="small">{{ k.course or 'All courses' }}</td>
+                <td>{{ k.used }}{% if k.max_uses %}/{{ k.max_uses }}{% endif %}</td>
+                <td class="muted small nowrap">{{ k.expires_at|datefmt if k.expires_at else '—' }}</td>
+                <td>{% if not k.active %}<span class="pill-bad">Off</span>{% elif k.expires_at and k.expires_at < now.strftime('%Y-%m-%d') %}<span class="pill-warn">Expired</span>{% elif k.max_uses and k.used >= k.max_uses %}<span class="pill-warn">Used up</span>{% else %}<span class="pill-ok">Live</span>{% endif %}</td>
+                <td class="row-actions">
+                    <a class="btn btn-ghost btn-icon" href="{{ url_for('admin.coupons', edit=k.id) }}" title="Edit">{{ icon('edit', 15) }}</a>
+                    {{ post_button(url_for('admin.coupon_toggle', id=k.id), '', 'eye' if not k.active else 'x', 'btn-ghost btn-icon', title='Activate' if not k.active else 'Deactivate') }}
+                    {{ delete_button(url_for('admin.coupon_delete', id=k.id), 'Delete', 'Delete coupon ' ~ k.code ~ '?', compact=true) }}
+                </td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}{{ empty_state('tag', 'No coupons yet', 'Create a code like WELCOME20 to offer a discount.') }}{% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,312 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, badge, stars, progress, seats, post_button, delete_button, empty_state, file_list %}
+{% block title %}{{ course.title }}{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.courses') }}">Courses</a><span>{{ icon('chevron-right', 14) }}</span><span class="truncate">{{ course.title }}</span>{% endblock %}
+
+{% block content %}
+<section class="detail-hero" style="--h: {{ (course.category or 'General')|hue }}">
+    <div class="detail-hero-main">
+        <div class="tags">
+            <span class="chip chip-light">{{ course.category }}</span>
+            <span class="chip chip-light">{{ course.level }}</span>
+            {{ badge(course.status or 'Active') }}
+            {% if course.featured %}<span class="chip chip-light">{{ icon('sparkles', 12) }} Featured</span>{% endif %}
+        </div>
+        <h1>{{ course.title }}</h1>
+        <p class="hero-desc">{{ course.description }}</p>
+        <div class="hero-meta">
+            <span>{{ icon('user', 16) }} {{ course.instructor }}</span>
+            <span>{{ icon('clock', 16) }} {{ course.duration }}</span>
+            <span>{{ icon('wallet', 16) }} {{ course.price|money }}</span>
+            {% if prerequisite %}<span>{{ icon('lock', 16) }} Requires <a class="link" style="color:inherit" href="{{ url_for('admin.course_detail', id=prerequisite.id) }}">{{ prerequisite.title }}</a></span>{% endif %}
+            {% if course.start_date %}<span>{{ icon('calendar', 16) }} {{ course.start_date|datefmt }}{% if course.end_date %} → {{ course.end_date|datefmt }}{% endif %}</span>{% endif %}
+        </div>
+    </div>
+    <div class="detail-hero-actions">
+        <a class="btn btn-white" href="{{ url_for('admin.course_edit', id=course.id) }}">{{ icon('edit', 16) }}<span>Edit</span></a>
+        <div class="dropdown">
+            <button class="btn btn-light" data-dropdown aria-label="More actions">{{ icon('menu', 16) }}</button>
+            <div class="dropdown-menu right">
+                <a href="{{ url_for('public.course', id=course.id) }}" target="_blank">{{ icon('eye', 16) }} View public page</a>
+                {{ post_button(url_for('admin.course_feature', id=course.id), 'Unfeature' if course.featured else 'Feature on homepage', 'sparkles', 'menu-btn') }}
+                {{ post_button(url_for('admin.course_duplicate', id=course.id), 'Duplicate course', 'copy', 'menu-btn') }}
+                {% if is_admin %}<hr>{{ post_button(url_for('admin.course_delete', id=course.id), 'Delete course', 'trash', 'menu-btn danger', 'Delete “' ~ course.title ~ '” with all its lessons, enrollments and reviews?') }}{% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="stats">
+    <div class="stat" style="--accent: var(--blue)"><div class="stat-icon">{{ icon('users', 22) }}</div><div><p class="stat-label">Enrolled</p><p class="stat-value">{{ stats.active }}<small>/{{ course.capacity }}</small></p>{{ seats(stats.active, course.capacity) }}</div></div>
+    <div class="stat" style="--accent: var(--teal)"><div class="stat-icon">{{ icon('trend', 22) }}</div><div><p class="stat-label">Avg progress</p><p class="stat-value">{{ stats.avg_progress }}%</p><p class="stat-sub">{{ stats.completed }} completed</p></div></div>
+    <div class="stat" style="--accent: var(--amber)"><div class="stat-icon">{{ icon('wallet', 22) }}</div><div><p class="stat-label">Revenue</p><p class="stat-value">{{ stats.revenue|amount }}</p></div></div>
+    <div class="stat" style="--accent: var(--violet)"><div class="stat-icon">{{ icon('star', 22) }}</div><div><p class="stat-label">Rating</p><p class="stat-value">{{ stats.rating or '—' }}</p><p class="stat-sub">{{ stats.reviews }} review{{ 's' if stats.reviews != 1 }}</p></div></div>
+</section>
+
+{% set lesson_total = outline|map(attribute='lessons')|map('length')|sum %}
+<nav class="tabs">
+    {% for key, label, count in [('overview', 'Overview', None), ('curriculum', 'Curriculum', lesson_total), ('assessments', 'Assessments', quizzes|length + assignments|length), ('sessions', 'Live sessions', sessions|length), ('students', 'Students', enrolled|length), ('reviews', 'Reviews', reviews|length), ('announcements', 'Announcements', announcements|length)] %}
+    <a class="tab {{ 'active' if tab == key }}" href="{{ url_for('admin.course_detail', id=course.id, tab=key) }}">{{ label }}{% if count is not none %} <span class="tab-count">{{ count }}</span>{% endif %}</a>
+    {% endfor %}
+</nav>
+
+{% if tab == 'curriculum' %}
+<div class="panel">
+    <div class="panel-head">
+        <div><h3>Curriculum</h3><p class="muted small">{{ outline|length }} modules · {{ lesson_total }} lessons. Students' progress is calculated from completed lessons.</p></div>
+        <form method="POST" action="{{ url_for('admin.module_add', id=course.id) }}" class="inline-enroll">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="text" name="title" placeholder="New module title…" required>
+            <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 16) }}<span>Add module</span></button>
+        </form>
+    </div>
+
+    {% if outline %}
+    <div class="curriculum">
+        {% for m in outline %}
+        <section class="module">
+            <header class="module-head">
+                <span class="module-num">{{ loop.index }}</span>
+                <form method="POST" action="{{ url_for('admin.module_rename', mid=m.module.id) }}" class="module-title-form">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <input type="text" name="title" value="{{ m.module.title }}" class="ghost-input" aria-label="Module title" required>
+                </form>
+                <span class="muted small nowrap">{{ m.lessons|length }} lessons · {{ m.minutes|minutes }}</span>
+                <div class="row-actions">
+                    {{ post_button(url_for('admin.module_move', mid=m.module.id, direction='up'), '', 'chevron-up', 'btn-ghost btn-icon', title='Move up') }}
+                    {{ post_button(url_for('admin.module_move', mid=m.module.id, direction='down'), '', 'chevron-down', 'btn-ghost btn-icon', title='Move down') }}
+                    <a class="btn btn-soft btn-sm" href="{{ url_for('admin.lesson_new', mid=m.module.id) }}">{{ icon('plus', 15) }}<span>Lesson</span></a>
+                    {{ delete_button(url_for('admin.module_delete', mid=m.module.id), 'Delete module', 'Delete module “' ~ m.module.title ~ '” and all its lessons?', compact=true) }}
+                </div>
+            </header>
+            <ol class="lesson-rows">
+                {% for l in m.lessons %}
+                <li>
+                    <span class="lesson-icon">{{ icon('video' if l.video_path else ('play-circle' if l.video_url else 'file'), 16) }}</span>
+                    <a class="grow link-strong" href="{{ url_for('admin.lesson_edit', lid=l.id) }}">{{ l.title }}</a>
+                    {% if l.is_preview %}<span class="chip">Free preview</span>{% endif %}
+                    {% if l.unlock_after_days %}<span class="chip" title="Drip: unlocks after enrolment">{{ icon('hourglass', 12) }} Day {{ l.unlock_after_days }}</span>{% endif %}
+                    {% if l.video_path %}<span class="chip">{{ icon('video', 12) }} Video</span>{% endif %}
+                    {% if l.notes_path %}<span class="chip">{{ icon('note', 12) }} Notes</span>{% endif %}
+                    {% if l.files %}<span class="chip">{{ icon('paperclip', 12) }} {{ l.files|length }}</span>{% endif %}
+                    <span class="muted small nowrap">{{ l.duration_min|minutes if l.duration_min else '—' }}</span>
+                    <div class="row-actions">
+                        {{ post_button(url_for('admin.lesson_move', lid=l.id, direction='up'), '', 'chevron-up', 'btn-ghost btn-icon', title='Move up') }}
+                        {{ post_button(url_for('admin.lesson_move', lid=l.id, direction='down'), '', 'chevron-down', 'btn-ghost btn-icon', title='Move down') }}
+                        <a class="btn btn-ghost btn-icon" href="{{ url_for('admin.lesson_edit', lid=l.id) }}" title="Edit">{{ icon('edit', 16) }}</a>
+                        {{ delete_button(url_for('admin.lesson_delete', lid=l.id), 'Delete lesson', 'Delete lesson “' ~ l.title ~ '”?', compact=true) }}
+                    </div>
+                </li>
+                {% else %}
+                <li class="muted small empty-row">No lessons yet. <a class="link" href="{{ url_for('admin.lesson_new', mid=m.module.id) }}">Add the first lesson</a></li>
+                {% endfor %}
+            </ol>
+        </section>
+        {% endfor %}
+    </div>
+    {% else %}
+        {{ empty_state('layers', 'No modules yet', 'Start by adding a module (e.g. "Getting started"), then add lessons to it.') }}
+    {% endif %}
+</div>
+
+{% elif tab == 'assessments' %}
+<div class="grid-1-1">
+    <div class="panel">
+        <div class="panel-head">
+            <div><h3>{{ icon('quiz', 18) }} Quizzes</h3><p class="muted small">Auto-graded multiple choice. Passing a quiz counts towards progress.</p></div>
+        </div>
+        <form method="POST" action="{{ url_for('admin.quiz_new', id=course.id) }}" class="inline-enroll pad" style="padding-top:0">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="text" name="title" placeholder="New quiz title…" required>
+            <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 16) }}<span>Create quiz</span></button>
+        </form>
+        {% for q in quizzes %}
+        <div class="item-row">
+            <span class="item-icon">{{ icon('quiz', 18) }}</span>
+            <div class="grow">
+                <h4><a class="link-strong" href="{{ url_for('admin.quiz_edit', qid=q.id) }}">{{ q.title }}</a></h4>
+                <div class="meta"><span>{{ q.questions }} question{{ 's' if q.questions != 1 }}</span><span>Pass {{ q.pass_mark }}%</span><span>{{ q.takers }} taker{{ 's' if q.takers != 1 }}</span>{% if q.avg_pct is not none %}<span>Avg {{ q.avg_pct|int }}%</span>{% endif %}</div>
+            </div>
+            {% if not q.questions %}<span class="pill-warn">No questions</span>{% endif %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.quiz_results', qid=q.id) }}">{{ icon('chart', 14) }}<span>Results</span></a>
+            <a class="btn btn-ghost btn-icon" href="{{ url_for('admin.quiz_edit', qid=q.id) }}" title="Edit">{{ icon('edit', 16) }}</a>
+        </div>
+        {% else %}{{ empty_state('quiz', 'No quizzes yet', 'Create a quiz to check understanding.') }}{% endfor %}
+    </div>
+    <div class="panel">
+        <div class="panel-head">
+            <div><h3>{{ icon('file', 18) }} Assignments</h3><p class="muted small">Text or file submissions graded by you.</p></div>
+            <a class="btn btn-primary btn-sm" href="{{ url_for('admin.assignment_new', id=course.id) }}">{{ icon('plus', 16) }}<span>New assignment</span></a>
+        </div>
+        {% for a in assignments %}
+        <div class="item-row">
+            <span class="item-icon amber">{{ icon('file', 18) }}</span>
+            <div class="grow">
+                <h4><a class="link-strong" href="{{ url_for('admin.assignment_edit', aid=a.id) }}">{{ a.title }}</a></h4>
+                <div class="meta">{% if a.due_date %}<span>{{ icon('calendar', 12) }} Due {{ a.due_date|datefmt }}</span>{% endif %}<span>{{ a.max_points }} pts</span><span>{{ a.submitted }} submitted</span></div>
+            </div>
+            {% if a.ungraded %}<a class="pill-warn" href="{{ url_for('admin.grading') }}">{{ a.ungraded }} to grade</a>{% elif a.submitted %}<span class="pill-ok">All graded</span>{% endif %}
+            <a class="btn btn-ghost btn-icon" href="{{ url_for('admin.assignment_edit', aid=a.id) }}" title="Edit">{{ icon('edit', 16) }}</a>
+            {{ delete_button(url_for('admin.assignment_delete', aid=a.id), 'Delete', 'Delete “' ~ a.title ~ '” and all submissions?', compact=true) }}
+        </div>
+        {% else %}{{ empty_state('file', 'No assignments yet', 'Post a task for students to submit.') }}{% endfor %}
+    </div>
+</div>
+
+{% elif tab == 'sessions' %}
+<div class="grid-1-2 reverse">
+    <form method="POST" action="{{ url_for('admin.session_add', id=course.id) }}" class="panel">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="panel-head"><h3>{{ icon('video', 18) }} Schedule a live session</h3></div>
+        <div class="stack">
+            <label class="field"><span>Title</span><input type="text" name="title" placeholder="Week 1 live Q&amp;A" required></label>
+            <div class="row-2">
+                <label class="field"><span>Starts at</span><input type="datetime-local" name="starts_at" required></label>
+                <label class="field"><span>Duration (min)</span><input type="number" name="duration_min" value="60" min="5" max="600"></label>
+            </div>
+            <label class="field"><span>Meeting link</span><input type="url" name="meeting_url" placeholder="https://meet.google.com/…"></label>
+            <label class="field"><span>Notes</span><textarea name="notes" rows="2"></textarea></label>
+            <label class="check"><input type="checkbox" name="notify" checked> <span>Notify enrolled students</span></label>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('calendar', 16) }}<span>Schedule</span></button></div>
+    </form>
+    <div class="panel">
+        <div class="panel-head"><h3>Sessions</h3><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.calendar_view') }}">{{ icon('calendar', 14) }}<span>Calendar</span></a></div>
+        {% for s in sessions %}
+        {% set past = s.starts_at < now.strftime('%Y-%m-%d %H:%M') %}
+        <div class="item-row">
+            <span class="item-icon {{ 'green' if past else '' }}">{{ icon('video', 18) }}</span>
+            <div class="grow">
+                <h4>{{ s.title }}</h4>
+                <div class="meta"><span>{{ icon('calendar', 12) }} {{ s.starts_at|datefmt }} · {{ s.starts_at[11:16] }}</span><span>{{ s.duration_min|minutes }}</span>{% if past %}<span>{{ s.present }}/{{ stats.active }} attended</span>{% endif %}</div>
+            </div>
+            {% if s.meeting_url and not past %}<a class="btn btn-soft btn-sm" href="{{ s.meeting_url }}" target="_blank" rel="noopener">{{ icon('external', 14) }}<span>Join</span></a>{% endif %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.session_attendance', sid=s.id) }}">{{ icon('clipboard', 14) }}<span>Attendance</span></a>
+            {{ delete_button(url_for('admin.session_delete', sid=s.id), 'Delete', 'Delete this session?', compact=true) }}
+        </div>
+        {% else %}{{ empty_state('video', 'No live sessions', 'Schedule a class, webinar or office hours.') }}{% endfor %}
+    </div>
+</div>
+
+{% elif tab == 'students' %}
+<div class="panel">
+    <div class="panel-head">
+        <h3>Enrolled students</h3>
+        {% if available and stats.active < course.capacity %}
+        <form method="POST" action="{{ url_for('admin.enrollments') }}" class="inline-enroll">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="course_id" value="{{ course.id }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <select name="student_id" required><option value="">Add a student…</option>{% for s in available %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+            <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 16) }}<span>Enroll</span></button>
+        </form>
+        {% elif stats.active >= course.capacity %}<span class="badge badge-dropped">Course full</span>{% endif %}
+    </div>
+    {% if enrolled %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Student</th><th>Enrolled</th><th>Status</th><th>Payment</th><th>Progress</th><th>Grade</th><th></th></tr></thead>
+            <tbody>
+            {% for e in enrolled %}
+            <tr>
+                <td><a class="person" href="{{ url_for('admin.student_detail', id=e.student_id) }}">{{ avatar(e.name, 'sm') }}<span><strong>{{ e.name }}</strong><small class="muted">{{ e.email }}</small></span></a></td>
+                <td class="muted nowrap">{{ e.enrollment_date|datefmt }}</td>
+                {% include "admin/_enrollment_cells.html" %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}{{ empty_state('users', 'No students yet', 'Use the selector above to enroll the first student.') }}{% endif %}
+</div>
+{% if waitlist %}
+<div class="panel mt">
+    <div class="panel-head"><div><h3>{{ icon('hourglass', 18) }} Waitlist</h3><p class="muted small">Students are enrolled automatically, first come first served, when a seat frees up.</p></div><span class="tab-count">{{ waitlist|length }}</span></div>
+    {% for w in waitlist %}
+    <div class="item-row">
+        <span class="rank">{{ loop.index }}</span>
+        <a class="person grow" href="{{ url_for('admin.student_detail', id=w.student_id) }}">{{ avatar(w.name, 'sm') }}<span><strong>{{ w.name }}</strong><small class="muted">{{ w.email }} · joined {{ w.created_at|timeago }}</small></span></a>
+        {{ delete_button(url_for('admin.waitlist_remove', id=course.id, wid=w.id), 'Remove', 'Remove from waitlist?', compact=true) }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% elif tab == 'reviews' %}
+<div class="panel">
+    <div class="panel-head"><h3>Reviews</h3>{% if stats.reviews %}{{ stars(stats.rating, 16, true) }}{% endif %}</div>
+    {% for r in reviews %}
+    <article class="review">
+        {{ avatar(r.name, 'sm') }}
+        <div class="grow">
+            <div class="review-head"><strong>{{ r.name }}</strong> {{ stars(r.rating, 13) }} <span class="muted tiny">{{ r.created_at|timeago }}</span></div>
+            {% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+        </div>
+        {{ delete_button(url_for('admin.review_delete', id=r.id), 'Remove review', 'Remove this review?', request.full_path, compact=true) }}
+    </article>
+    {% else %}{{ empty_state('star', 'No reviews yet', 'Students can review a course once they are enrolled.') }}{% endfor %}
+</div>
+
+{% elif tab == 'announcements' %}
+<div class="grid-1-2 reverse">
+    <form method="POST" action="{{ url_for('admin.announcements') }}" class="panel">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="course_id" value="{{ course.id }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <div class="panel-head"><h3>{{ icon('megaphone', 18) }} Post to this course</h3></div>
+        <div class="stack">
+            <label class="field"><span>Title</span><input type="text" name="title" required></label>
+            <label class="field"><span>Message</span><textarea name="body" rows="4" required></textarea></label>
+            <label class="check"><input type="checkbox" name="pinned"> <span>Pin to top</span></label>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>Publish</span></button></div>
+    </form>
+    <div class="panel">
+        <div class="panel-head"><h3>Course announcements</h3></div>
+        {% for a in announcements %}
+        <article class="announcement {{ 'pinned' if a.pinned }}">
+            <div class="ann-head"><strong>{% if a.pinned %}{{ icon('pin', 14) }} {% endif %}{{ a.title }}</strong><span class="muted tiny">{{ a.created_at|timeago }}</span></div>
+            <p>{{ a.body|nl2br }}</p>
+            <div class="row-actions left">
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.announcement_edit', id=a.id) }}">{{ icon('edit', 14) }}<span>Edit</span></a>
+                {{ delete_button(url_for('admin.announcement_delete', id=a.id), 'Delete', 'Delete this announcement?', request.full_path) }}
+            </div>
+        </article>
+        {% else %}<p class="muted">No announcements for this course yet.</p>{% endfor %}
+    </div>
+</div>
+
+{% else %}
+<div class="grid-2-1">
+    <div class="panel">
+        <div class="panel-head"><h3>About this course</h3></div>
+        <p>{{ course.description|nl2br }}</p>
+        {% if course.outcomes %}
+        <h4 class="subhead">What students will learn</h4>
+        <ul class="outcomes">{% for line in course.outcomes.split('\n') if line.strip() %}<li>{{ icon('check', 16) }} {{ line.strip() }}</li>{% endfor %}</ul>
+        {% endif %}
+    </div>
+    <div class="panel">
+        <div class="panel-head"><h3>Setup checklist</h3></div>
+        {% set has_lessons = lesson_total > 0 %}
+        <ul class="checklist">
+            <li class="{{ 'done' if course.description }}">{{ icon('check-circle' if course.description else 'circle', 18) }} Description written</li>
+            <li class="{{ 'done' if course.outcomes }}">{{ icon('check-circle' if course.outcomes else 'circle', 18) }} Learning outcomes added</li>
+            <li class="{{ 'done' if outline }}">{{ icon('check-circle' if outline else 'circle', 18) }} At least one module</li>
+            <li class="{{ 'done' if has_lessons }}">{{ icon('check-circle' if has_lessons else 'circle', 18) }} Lessons added</li>
+            <li class="{{ 'done' if course.start_date }}">{{ icon('check-circle' if course.start_date else 'circle', 18) }} Start date set</li>
+            <li class="{{ 'done' if course.status == 'Active' }}">{{ icon('check-circle' if course.status == 'Active' else 'circle', 18) }} Published (Active)</li>
+        </ul>
+        <a class="btn btn-soft btn-block mt" href="{{ url_for('admin.course_detail', id=course.id, tab='curriculum') }}">{{ icon('layers', 16) }}<span>Manage curriculum</span></a>
+    </div>
+</div>
+{% if funnel %}
+<div class="panel mt">
+    <div class="panel-head"><div><h3>{{ icon('trend', 18) }} Lesson drop-off</h3><p class="muted small">Share of the {{ stats.active }} active student{{ 's' if stats.active != 1 }} who completed each lesson. Sharp drops show where learners get stuck.</p></div></div>
+    {% for f in funnel %}
+    <div class="funnel-row"><span class="truncate" title="{{ f.title }}">{{ loop.index }}. {{ f.title }}</span><div class="funnel-track"><span style="width: {{ f.pct }}%"></span></div><span class="right muted">{{ f.pct }}%</span></div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

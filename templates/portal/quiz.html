@@ -1,0 +1,40 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon %}
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('portal.course', id=course.id) }}#assessments">{{ icon('arrow-left', 16) }} {{ course.title }}</a>
+<div class="narrow-container" style="margin:0 auto;padding:0">
+<div class="page-head"><div><p class="eyebrow">Quiz</p><h1>{{ quiz.title }}</h1>
+    <p class="muted">{{ questions|length }} question{{ 's' if questions|length != 1 }} · pass mark {{ quiz.pass_mark }}%{% if left is not none %} · {{ left }} attempt{{ 's' if left != 1 }} left{% endif %}</p></div></div>
+{% if quiz.description %}<div class="panel prose small">{{ quiz.description|markdown }}</div>{% endif %}
+
+{% if attempts %}
+<div class="panel mt"><div class="panel-head"><h3>Previous attempts</h3></div>
+    {% for a in attempts[:5] %}<a class="list-row compact" href="{{ url_for('portal.quiz_result', aid=a.id) }}"><span class="grow small">{{ a.created_at|timeago }}</span><strong>{{ a.percent|round|int }}%</strong>{% if a.passed %}<span class="pill-ok">Passed</span>{% else %}<span class="pill-bad">Not passed</span>{% endif %}</a>{% endfor %}
+</div>
+{% endif %}
+
+{% if left == 0 %}
+<div class="panel center mt"><p class="muted">You've used all your attempts for this quiz.</p></div>
+{% elif questions %}
+<form method="POST" class="mt" id="quizForm">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% for q in questions %}
+    <fieldset class="quiz-q">
+        <h3><span class="qnum">{{ loop.index }}</span><span class="grow">{{ q.text }}</span><span class="muted small nowrap">{{ q.points }} pt{{ 's' if q.points != 1 }}</span></h3>
+        {% set qloop = loop %}
+        {% for o in q.options %}
+        <label class="quiz-opt"><input type="radio" name="q{{ q.id }}" value="{{ loop.index0 }}" required><span>{{ o }}</span></label>
+        {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <div class="quiz-bar">
+        <span class="muted small" data-quiz-progress>0 of {{ questions|length }} answered</span>
+        <button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>Submit answers</span></button>
+    </div>
+</form>
+{% else %}
+<div class="panel center mt"><p class="muted">This quiz has no questions yet.</p></div>
+{% endif %}
+</div>
+{% endblock %}

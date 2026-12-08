@@ -1,0 +1,22 @@
+{% extends "layouts/base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+<button class="icon-btn theme-toggle floating" data-theme-toggle aria-label="Toggle theme">
+    <span class="show-light">{{ icon('moon') }}</span><span class="show-dark">{{ icon('sun') }}</span>
+</button>
+<main class="not-found" id="main">
+    <p class="big-code">{{ code }}</p>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    <div class="actions center-actions">
+        <a class="btn btn-ghost" href="javascript:history.back()">{{ icon('arrow-left', 16) }}<span>Go back</span></a>
+        {% if current_user %}
+        <a class="btn btn-primary" href="{{ url_for('portal.home') if current_user.role == 'student' else url_for('admin.dashboard') }}">{{ icon('home', 16) }}<span>My dashboard</span></a>
+        {% else %}
+        <a class="btn btn-primary" href="{{ url_for('public.landing') }}">{{ icon('home', 16) }}<span>Home</span></a>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}

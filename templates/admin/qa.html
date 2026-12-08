@@ -1,0 +1,42 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, delete_button, pagination, empty_state %}
+{% block title %}Q&amp;A{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Q&amp;A</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Student questions</h1><p class="muted">Questions asked on lessons. Answering notifies the student.</p></div></div>
+<nav class="tabs">
+    <a class="tab {{ 'active' if status == 'open' }}" href="{{ url_for('admin.qa') }}">Unanswered <span class="tab-count">{{ open_count }}</span></a>
+    <a class="tab {{ 'active' if status != 'open' }}" href="{{ url_for('admin.qa', status='all') }}">All</a>
+</nav>
+{% for t in threads %}
+{% set q = t.q %}
+<div class="qa-thread">
+    <div class="qa-msg">
+        {{ avatar(q.author, 'sm') }}
+        <div class="bubble">
+            <div class="split"><span><strong>{{ q.author }}</strong>{% if q.author_role in ['admin', 'instructor'] %}<span class="staff-tag">Staff</span>{% endif %}
+                <span class="muted tiny"> · <a class="link" href="{{ url_for('admin.lesson_edit', lid=q.lesson_id) }}">{{ q.lesson }}</a> · {{ q.course }} · {{ q.created_at|timeago }}</span></span>
+                {{ delete_button(url_for('admin.qa_delete', id=q.id), 'Delete', 'Delete this question and its replies?', request.full_path, compact=true) }}</div>
+            <p>{{ q.body }}</p>
+        </div>
+    </div>
+    {% if t.replies %}
+    <div class="qa-replies">
+        {% for r in t.replies %}
+        <div class="qa-msg">{{ avatar(r.author, 'xs') }}<div class="bubble"><strong class="small">{{ r.author }}</strong>{% if r.author_role in ['admin', 'instructor'] %}<span class="staff-tag">Staff</span>{% endif %}<span class="muted tiny"> · {{ r.created_at|timeago }}</span><p class="small">{{ r.body }}</p></div>
+            {{ delete_button(url_for('admin.qa_delete', id=r.id), 'Delete', 'Delete this reply?', request.full_path, compact=true) }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    <form method="POST" action="{{ url_for('admin.qa_reply', id=q.id) }}" class="reply-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <input type="text" name="body" placeholder="Write an answer…" required>
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('send', 15) }}<span>Reply</span></button>
+    </form>
+</div>
+{% else %}
+<div class="panel">{{ empty_state('message', 'No open questions' if status == 'open' else 'No questions yet', 'Student questions from lesson pages show up here.') }}</div>
+{% endfor %}
+{{ pagination(page, 'questions') }}
+{% endblock %}

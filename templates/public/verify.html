@@ -1,0 +1,43 @@
+{% extends "layouts/public.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Verify certificate{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+    <div class="container narrow-container center">
+        <span class="big-icon">{{ icon('shield', 30) }}</span>
+        <h1>Verify a certificate</h1>
+        <p class="muted">Enter the certificate code printed at the bottom of a {{ site.site_name }} certificate.</p>
+        <form class="hero-search compact" action="{{ url_for('public.verify') }}" method="GET">
+            {{ icon('key', 18) }}
+            <input type="text" name="code" value="{{ code }}" placeholder="e.g. CP-1A2B-3C4D" required style="text-transform: uppercase">
+            <button class="btn btn-primary" type="submit">Verify</button>
+        </form>
+    </div>
+</section>
+
+{% if searched %}
+<section class="container narrow-container">
+    {% if result %}
+    <div class="verify-result ok">
+        <span class="vr-icon">{{ icon('check-circle', 30) }}</span>
+        <div>
+            <h2>Valid certificate</h2>
+            <p>This certifies that <strong>{{ result.name }}</strong> successfully completed
+               <strong>{{ result.title }}</strong> (instructor: {{ result.instructor }}) on
+               <strong>{{ result.completed_at|datefmt('%d %B %Y') }}</strong>.</p>
+            <p class="muted small">Certificate code: <code>{{ result.certificate_code }}</code>{% if result.grade %} · Grade: {{ result.grade }}{% endif %}</p>
+        </div>
+    </div>
+    {% else %}
+    <div class="verify-result bad">
+        <span class="vr-icon">{{ icon('alert', 30) }}</span>
+        <div>
+            <h2>No certificate found</h2>
+            <p>We couldn't find a certificate with code <code>{{ code }}</code>. Please check the code and try again.</p>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

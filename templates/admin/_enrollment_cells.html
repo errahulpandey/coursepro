@@ -1,0 +1,28 @@
+{% from "macros.html" import icon, progress, delete_button %}
+{# Editable cells for one enrollment `e`. Inputs are linked to the form via the `form` attribute. #}
+<td>
+    <select name="status" form="enr-{{ e.id }}" class="pill-select status-{{ (e.status or 'Active')|lower }}" data-autosave>
+        {% for s in ENROLLMENT_STATUSES %}<option {{ 'selected' if (e.status or 'Active') == s }}>{{ s }}</option>{% endfor %}
+    </select>
+</td>
+<td>
+    <select name="payment_status" form="enr-{{ e.id }}" class="pill-select pay-{{ (e.payment_status or 'Pending')|lower }}" data-autosave title="{{ e.amount|amount }}">
+        {% for s in PAYMENT_STATUSES %}<option {{ 'selected' if (e.payment_status or 'Pending') == s }}>{{ s }}</option>{% endfor %}
+    </select>
+</td>
+<td class="progress-cell">
+    <div class="progress-edit">
+        {{ progress(e.progress, false) }}
+        <input type="number" name="progress" form="enr-{{ e.id }}" min="0" max="100" value="{{ e.progress or 0 }}" class="num-input" aria-label="Progress %">
+    </div>
+</td>
+<td><input type="text" name="grade" form="enr-{{ e.id }}" value="{{ e.grade or '' }}" maxlength="5" placeholder="—" class="grade-input" aria-label="Grade"></td>
+<td class="row-actions">
+    <form method="POST" action="{{ url_for('admin.enrollment_update', id=e.id) }}" id="enr-{{ e.id }}" class="inline-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <button type="submit" class="btn btn-soft btn-icon" title="Save">{{ icon('check', 16) }}</button>
+    </form>
+    {% if e.certificate_code %}<a class="btn btn-ghost btn-icon" href="{{ url_for('public.certificate', enrollment_id=e.id) }}" title="Certificate {{ e.certificate_code }}" target="_blank">{{ icon('award', 16) }}</a>{% endif %}
+    {{ delete_button(url_for('admin.enrollment_delete', id=e.id), 'Remove', 'Remove this enrollment? Lesson progress will be lost.', request.full_path, compact=true) }}
+</td>

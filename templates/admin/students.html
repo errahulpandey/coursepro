@@ -1,0 +1,60 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, progress, delete_button, pagination, empty_state %}
+{% block title %}Students{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Students</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div><h1>Students</h1><p class="muted">{{ page.total }} student{{ 's' if page.total != 1 }}{% if q %} matching “{{ q }}”{% endif %}</p></div>
+    <div class="actions">
+        <a class="btn btn-ghost" href="{{ url_for('admin.student_import') }}">{{ icon('upload', 16) }}<span>Import</span></a>
+        <a class="btn btn-ghost" href="{{ url_for('admin.export_csv', kind='students') }}">{{ icon('download', 16) }}<span>Export</span></a>
+        <a class="btn btn-primary" href="{{ url_for('admin.student_new') }}">{{ icon('plus', 16) }}<span>Add student</span></a>
+    </div>
+</div>
+
+<form class="toolbar" method="GET" data-autosubmit>
+    <div class="search-box">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone…"></div>
+    <select name="account">
+        <option value="">All students</option>
+        <option value="yes" {{ 'selected' if account == 'yes' }}>Has portal login</option>
+        <option value="no" {{ 'selected' if account == 'no' }}>No portal login</option>
+    </select>
+    <select name="sort">
+        {% for v, l in [('newest', 'Newest'), ('name', 'Name A–Z'), ('courses', 'Most courses'), ('progress', 'Best progress')] %}
+        <option value="{{ v }}" {{ 'selected' if sort == v }}>{{ l }}</option>{% endfor %}
+    </select>
+    {% if q or account %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.students') }}">{{ icon('x', 14) }}<span>Clear</span></a>{% endif %}
+</form>
+
+<div class="panel no-pad">
+    {% if page.items %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Student</th><th>Phone</th><th>Courses</th><th>Avg progress</th><th>Portal</th><th>Joined</th><th></th></tr></thead>
+            <tbody>
+            {% for s in page.items %}
+            <tr>
+                <td><a class="person" href="{{ url_for('admin.student_detail', id=s.id) }}">{{ avatar(s.name, 'sm') }}<span><strong>{{ s.name }}</strong><small class="muted">{{ s.email }}</small></span></a></td>
+                <td class="muted nowrap">{{ s.phone }}</td>
+                <td><span class="chip">{{ s.courses_count }}</span>{% if s.completed %} <span class="muted tiny">{{ s.completed }} done</span>{% endif %}</td>
+                <td class="progress-cell">{{ progress(s.avg_progress) }}</td>
+                <td>{% if s.user_id %}<span class="badge badge-active">Active</span>{% else %}<span class="badge badge-draft">None</span>{% endif %}</td>
+                <td class="muted nowrap">{{ s.created_at|datefmt }}</td>
+                <td class="row-actions">
+                    <a class="btn btn-ghost btn-icon" href="{{ url_for('admin.student_edit', id=s.id) }}" title="Edit">{{ icon('edit', 16) }}</a>
+                    {% if is_admin %}{{ delete_button(url_for('admin.student_delete', id=s.id), 'Delete', 'Delete ' ~ s.name ~ ', their enrollments and portal login?', compact=true) }}{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="pad">{{ pagination(page, 'students') }}</div>
+    {% elif q or account %}
+        {{ empty_state('search', 'No matching students', 'Try a different search term.') }}
+    {% else %}
+        {{ empty_state('users', 'No students yet', 'Add students one by one or import them from a CSV file.', url_for('admin.student_new'), 'Add student') }}
+    {% endif %}
+</div>
+{% endblock %}

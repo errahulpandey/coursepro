@@ -1,0 +1,62 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Checkout · {{ course.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('public.course', id=course.id) }}">{{ icon('arrow-left', 16) }} Back to course</a>
+<div class="page-head"><div><h1>Checkout</h1><p class="muted">{{ 'Complete payment for your enrollment.' if existing else 'Enroll in ' ~ course.title }}</p></div></div>
+
+<div class="checkout">
+    <form method="POST" class="panel" id="payForm">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="pay">
+        <input type="hidden" name="coupon" value="{{ code if coupon }}">
+        <div class="panel-head"><h3>{{ icon('card', 18) }} Payment method</h3></div>
+        {% if final <= 0 %}
+            <p class="muted">Your coupon covers the full price, so no payment is needed.</p>
+            <button class="btn btn-primary btn-block btn-lg mt" type="submit">{{ icon('zap', 16) }}<span>Enroll for free</span></button>
+        {% elif not (options.stripe or options.demo or options.offline) %}
+            <p class="muted">Online payments aren't available right now. Please contact {{ site.support_email or 'the academy' }}.</p>
+        {% else %}
+            {% if options.stripe %}
+            <label class="pay-option"><input type="radio" name="method" value="stripe" checked>
+                <span class="item-icon">{{ icon('card', 18) }}</span>
+                <span class="grow"><strong>Credit / debit card</strong><br><small class="muted">Secure payment via Stripe. You'll be redirected and brought back here.</small></span></label>
+            {% endif %}
+            {% if options.demo %}
+            <label class="pay-option"><input type="radio" name="method" value="demo" {{ 'checked' if not options.stripe }}>
+                <span class="item-icon green">{{ icon('zap', 18) }}</span>
+                <span class="grow"><strong>Demo payment</strong><br><small class="muted">Instant test payment, no real money is charged.</small></span></label>
+            {% endif %}
+            {% if options.offline %}
+            <label class="pay-option"><input type="radio" name="method" value="offline" {{ 'checked' if not options.stripe and not options.demo }}>
+                <span class="item-icon amber">{{ icon('wallet', 18) }}</span>
+                <span class="grow"><strong>Pay later / bank transfer</strong><br><small class="muted">Start learning now. The academy confirms your payment manually.</small></span></label>
+            {% endif %}
+            <button class="btn btn-primary btn-block btn-lg mt" type="submit">{{ icon('check', 16) }}<span>Pay {{ final|money }}</span></button>
+            <p class="secure-note">{{ icon('lock', 13) }} Payments are processed securely. A receipt is available afterwards.</p>
+        {% endif %}
+    </form>
+
+    <aside class="panel">
+        <div class="panel-head"><h3>Order summary</h3></div>
+        <div class="item-row" style="padding:0 0 14px;border-bottom:1px solid var(--border)">
+            <span class="item-icon">{{ icon('book', 18) }}</span>
+            <div class="grow"><h4>{{ course.title }}</h4><div class="meta"><span>{{ course.instructor }}</span><span>{{ course.duration }}</span></div></div>
+        </div>
+        <div class="summary-row mt"><span>Price</span><span>{{ price|money }}</span></div>
+        {% if coupon %}<div class="summary-row discount"><span>Coupon <code>{{ coupon.code }}</code></span><span>−{{ discount|money }}</span></div>{% endif %}
+        <div class="summary-row total"><span>Total</span><span>{{ final|money }}</span></div>
+
+        <form method="POST" class="coupon-form mt">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="text" name="coupon" value="{{ code }}" placeholder="Coupon code" aria-label="Coupon code" maxlength="30">
+            <button class="btn btn-ghost" type="submit">Apply</button>
+        </form>
+        {% if coupon_error and code %}<p class="small mt" style="color:var(--red)">{{ coupon_error }}</p>{% endif %}
+        <ul class="buy-facts mt">
+            <li>{{ icon('clock', 16) }} <span>Lifetime access</span><strong>✓</strong></li>
+            <li>{{ icon('award', 16) }} <span>Certificate</span><strong>✓</strong></li>
+        </ul>
+    </aside>
+</div>
+{% endblock %}

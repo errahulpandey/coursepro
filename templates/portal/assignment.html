@@ -1,0 +1,39 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('portal.course', id=course.id) }}#assessments">{{ icon('arrow-left', 16) }} {{ course.title }}</a>
+<div class="page-head"><div><p class="eyebrow">Assignment</p><h1>{{ a.title }}</h1>
+    <p class="muted">{{ a.max_points }} points{% if a.due_date %} · due {{ a.due_date|datefmt('%d %B %Y') }}{% if not sub and a.due_date < now.strftime('%Y-%m-%d') %} · <span class="pill-bad">Overdue</span>{% endif %}{% endif %}</p></div></div>
+<div class="grid-2-1">
+    <div class="stack">
+        <div class="panel prose">{% if a.instructions %}{{ a.instructions|markdown }}{% else %}<p class="muted">No instructions provided.</p>{% endif %}</div>
+        {% if sub and sub.score is not none %}
+        <div class="panel">
+            <div class="panel-head"><h3>{{ icon('award', 18) }} Graded</h3><span class="pill-ok">{{ sub.score|round(1) }}/{{ a.max_points }}</span></div>
+            {% if sub.feedback %}<p class="small"><strong>Feedback:</strong></p><p>{{ sub.feedback|nl2br }}</p>{% else %}<p class="muted small">No written feedback.</p>{% endif %}
+        </div>
+        {% endif %}
+        <form method="POST" enctype="multipart/form-data" class="panel">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <div class="panel-head"><h3>{{ icon('send', 18) }} {{ 'Your submission' if sub else 'Submit your work' }}</h3>
+                {% if sub %}<span class="muted small">Submitted {{ sub.submitted_at|timeago }}</span>{% endif %}</div>
+            {% set locked = sub and sub.score is not none %}
+            <label class="field"><span>Answer <em class="muted">(Markdown supported)</em></span><textarea name="body" rows="10" {{ 'disabled' if locked }} placeholder="Write your answer here…">{{ sub.body if sub and sub.body }}</textarea></label>
+            {% if a.allow_file %}
+                {% if sub and sub.file_path %}<ul class="file-list mt"><li>{{ icon('paperclip', 15) }}<a href="{{ url_for('media.serve', kind='submissions', name=sub.file_path) }}" target="_blank">{{ sub.file_name }}</a></li></ul>{% endif %}
+                {% if not locked %}<label class="field mt"><span>{{ 'Replace file' if sub and sub.file_path else 'Attach a file' }} <em class="muted">(PDF, Office, ZIP, images · max 20 MB)</em></span><input type="file" name="file"></label>{% endif %}
+            {% endif %}
+            {% if not locked %}<div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('send', 16) }}<span>{{ 'Update submission' if sub else 'Submit' }}</span></button></div>{% endif %}
+        </form>
+    </div>
+    <aside class="panel">
+        <div class="panel-head"><h3>Status</h3></div>
+        <ul class="checklist">
+            <li class="{{ 'done' if sub }}">{{ icon('check-circle' if sub else 'circle', 18) }} Submitted</li>
+            <li class="{{ 'done' if sub and sub.score is not none }}">{{ icon('check-circle' if sub and sub.score is not none else 'circle', 18) }} Graded</li>
+        </ul>
+        <p class="muted small mt">You can update your submission until the instructor grades it.</p>
+    </aside>
+</div>
+{% endblock %}

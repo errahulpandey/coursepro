@@ -1,0 +1,144 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Settings{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Settings</span>{% endblock %}
+
+{% block content %}
+<div class="page-head"><div><h1>Settings</h1><p class="muted">Branding, appearance, email, payments and data.</p></div></div>
+
+<nav class="tabs settings-tabs">
+    {% for key, label, ic in [('general', 'General', 'settings'), ('appearance', 'Appearance', 'palette'), ('email', 'Email', 'mail'), ('payments', 'Payments', 'card'), ('data', 'Data & security', 'database')] %}
+    <a class="tab {{ 'active' if tab == key }}" href="{{ url_for('admin.settings_page', tab=key) }}">{{ icon(ic, 15) }} {{ label }}</a>
+    {% endfor %}
+</nav>
+
+{% macro section_form(name) -%}
+<form method="POST" class="form-card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="section" value="{{ name }}">
+    {{ caller() }}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>Save</span></button></div>
+</form>
+{%- endmacro %}
+
+{% if tab == 'appearance' %}
+{% call section_form('appearance') %}
+    <div class="form-section">
+        <h3>Colour theme</h3>
+        <p class="muted small">Applies to the public site, student portal and admin console. Everyone can still switch light/dark mode with the moon icon.</p>
+        <h4 class="subhead">Default look</h4>
+        <div class="segmented-modes">
+            {% for key, label, ic in [('dark', 'Dark', 'moon'), ('light', 'Light', 'sun'), ('system', "Match visitor's device", 'settings')] %}
+            <label class="mode-opt"><input type="radio" name="color_mode" value="{{ key }}" {{ 'checked' if (site.color_mode or 'dark') == key }}><span>{{ icon(ic, 15) }} {{ label }}</span></label>
+            {% endfor %}
+        </div>
+        <p class="muted small">Visitors can still switch with the moon/sun button; their choice is remembered on their device.</p>
+        <h4 class="subhead">Colour theme</h4>
+        <div class="theme-grid mt">
+            {% for key, t in THEMES.items() %}
+            <label class="theme-opt" style="--sw: {{ t.primary }}; --sw2: {{ t.accent }}">
+                <input type="radio" name="theme" value="{{ key }}" {{ 'checked' if (site.theme or 'sapphire') == key }}>
+                <span class="theme-swatch"></span>
+                <strong>{{ t.label }}{% if (site.theme or 'sapphire') == key %}<span class="pill-ok">Current</span>{% endif %}</strong>
+            </label>
+            {% endfor %}
+        </div>
+    </div>
+{% endcall %}
+
+{% elif tab == 'email' %}
+<div class="grid-2-1">
+    {% call section_form('email') %}
+        <div class="form-section">
+            <h3>SMTP server {% if info.smtp %}<span class="pill-ok">Configured</span>{% else %}<span class="pill-warn">Not configured</span>{% endif %}</h3>
+            <p class="muted small">Without SMTP, emails (including password-reset links) are only saved to the <a class="link" href="{{ url_for('admin.email_log') }}">email log</a>. Environment variables <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>… override these values.</p>
+            <div class="row-2">
+                <label class="field"><span>Host</span><input type="text" name="smtp_host" value="{{ site.smtp_host }}" placeholder="smtp.gmail.com"></label>
+                <label class="field"><span>Port</span><input type="number" name="smtp_port" value="{{ site.smtp_port or 587 }}" min="1" max="65535"></label>
+            </div>
+            <div class="row-2">
+                <label class="field"><span>Username</span><input type="text" name="smtp_user" value="{{ site.smtp_user }}" autocomplete="off"></label>
+                <label class="field"><span>Password {% if info.smtp_password_set %}<span class="secret-set">● saved</span>{% endif %}</span>
+                    <input type="password" name="smtp_password" placeholder="{{ 'Leave blank to keep current' if info.smtp_password_set else 'App password' }}" autocomplete="new-password"></label>
+            </div>
+            {% if info.smtp_password_set %}<label class="check"><input type="checkbox" name="clear_smtp_password"> <span>Clear saved password</span></label>{% endif %}
+            <label class="field"><span>From address</span><input type="email" name="smtp_from" value="{{ site.smtp_from }}" placeholder="{{ site.support_email or 'noreply@example.com' }}"></label>
+            <label class="switch"><input type="checkbox" name="smtp_tls" {{ 'checked' if site.smtp_tls != '0' }}><span class="slider"></span><span>Use STARTTLS (port 587). Port 465 uses SSL automatically.</span></label>
+        </div>
+        <div class="form-section">
+            <h3>Notifications</h3>
+            <label class="switch"><input type="checkbox" name="email_notifications" {{ 'checked' if site.email_notifications != '0' }}><span class="slider"></span><span>Also email users their in-app notifications</span></label>
+        </div>
+    {% endcall %}
+    <form method="POST" class="panel">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="section" value="test_email">
+        <div class="panel-head"><h3>{{ icon('send', 18) }} Send a test email</h3></div>
+        <label class="field"><span>Recipient</span><input type="email" name="to" value="{{ current_user.email }}"></label>
+        <button class="btn btn-soft btn-block mt" type="submit">Send test</button>
+    </form>
+</div>
+
+{% elif tab == 'payments' %}
+{% call section_form('payments') %}
+    <div class="form-section">
+        <h3>Stripe (card payments) {% if info.stripe %}<span class="pill-ok">Connected</span>{% else %}<span class="pill-warn">Not connected</span>{% endif %}</h3>
+        <p class="muted small">Paste a secret key from your Stripe dashboard (<code>sk_test_…</code> for testing). Students are sent to Stripe Checkout and enrolled when the payment succeeds. Currency follows the symbol in General ({{ site.currency }}).
+            {% if info.stripe_env %}<br><b>The STRIPE_SECRET_KEY environment variable is set and takes priority.</b>{% endif %}</p>
+        <label class="field"><span>Secret key {% if info.stripe and not info.stripe_env %}<span class="secret-set">● saved</span>{% endif %}</span>
+            <input type="password" name="stripe_secret_key" placeholder="{{ 'Leave blank to keep current' if info.stripe else 'sk_test_…' }}" autocomplete="new-password"></label>
+        {% if info.stripe and not info.stripe_env %}<label class="check"><input type="checkbox" name="clear_stripe_secret_key"> <span>Disconnect Stripe</span></label>{% endif %}
+    </div>
+    <div class="form-section">
+        <h3>Other methods</h3>
+        <label class="switch"><input type="checkbox" name="demo_payments" {{ 'checked' if site.demo_payments != '0' }}><span class="slider"></span><span>Demo gateway: instant "payment" for testing. <b>Turn off in production.</b></span></label>
+        <label class="switch"><input type="checkbox" name="offline_payments" {{ 'checked' if site.offline_payments != '0' }}><span class="slider"></span><span>Offline / bank transfer: student gets access now, you confirm the payment later</span></label>
+    </div>
+{% endcall %}
+
+{% elif tab == 'data' %}
+<div class="grid-1-1">
+    <div class="panel">
+        <div class="panel-head"><h3>{{ icon('database', 18) }} Data</h3><span class="muted small">{{ info.db_size }} KB</span></div>
+        <dl class="facts">
+            {% for t, n in info.tables.items() %}<div><dt>{{ t|replace('_', ' ')|capitalize }}</dt><dd>{{ n }}</dd></div>{% endfor %}
+        </dl>
+        <a class="btn btn-soft btn-block mt" href="{{ url_for('admin.backup') }}">{{ icon('download', 16) }}<span>Download database backup</span></a>
+        <div class="stack-sm mt">
+            {% for k in ['courses', 'students', 'enrollments', 'grades', 'payments'] %}
+            <a class="btn btn-ghost btn-block" href="{{ url_for('admin.export_csv', kind=k) }}">{{ icon('file', 16) }}<span>{{ k|capitalize }} CSV</span></a>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-head"><h3>{{ icon('shield', 18) }} Security checklist</h3></div>
+        <ul class="checklist">
+            <li class="done">{{ icon('check-circle', 18) }} Secret key persisted {{ '(SECRET_KEY env)' if info.secret_env else '(instance/secret_key)' }}</li>
+            <li class="{{ 'done' if not info.debug }}">{{ icon('check-circle' if not info.debug else 'alert', 18) }} Debug mode {{ 'off' if not info.debug else 'ON: set FLASK_DEBUG=0 or run serve.py in production' }}</li>
+            <li class="done">{{ icon('check-circle', 18) }} Login rate limiting (5 attempts / 15 min)</li>
+            <li class="done">{{ icon('check-circle', 18) }} CSRF protection &amp; security headers</li>
+            <li class="{{ 'done' if info.smtp }}">{{ icon('check-circle' if info.smtp else 'circle', 18) }} SMTP configured for password resets</li>
+            <li class="{{ 'done' if site.demo_payments == '0' }}">{{ icon('check-circle' if site.demo_payments == '0' else 'circle', 18) }} Demo payment gateway disabled</li>
+        </ul>
+        <a class="btn btn-ghost btn-block mt" href="{{ url_for('admin.trash') }}">{{ icon('trash', 16) }}<span>Open trash</span></a>
+    </div>
+</div>
+
+{% else %}
+{% call section_form('general') %}
+    <div class="form-section">
+        <h3>Branding</h3>
+        <div class="row-2">
+            <label class="field"><span>Platform name</span><input type="text" name="site_name" value="{{ site.site_name }}" required maxlength="40"></label>
+            <label class="field"><span>Currency symbol</span><input type="text" name="currency" value="{{ site.currency }}" maxlength="4" placeholder="₹, $, €"></label>
+        </div>
+        <label class="field"><span>Tagline</span><input type="text" name="tagline" value="{{ site.tagline }}" maxlength="120"></label>
+        <label class="field"><span>Support email</span><input type="email" name="support_email" value="{{ site.support_email }}"></label>
+    </div>
+    <div class="form-section">
+        <h3>Access</h3>
+        <label class="switch"><input type="checkbox" name="allow_registration" {{ 'checked' if site.allow_registration == '1' }}><span class="slider"></span><span>Allow students to create their own accounts</span></label>
+    </div>
+{% endcall %}
+{% endif %}
+{% endblock %}

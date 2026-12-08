@@ -1,0 +1,160 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon, badge, progress, post_button, stars %}
+{% block title %}{{ course.title }}{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{{ url_for('portal.home') }}">{{ icon('arrow-left', 16) }} My learning</a>
+
+<section class="course-banner px-banner" style="--h: {{ (course.category or 'General')|hue }}{% if course.cover_path %}; --cover: url('{{ url_for('media.serve', kind='covers', name=course.cover_path) }}'){% endif %}">
+    <div class="grow">
+        <p class="eyebrow"><span class="px-chip">{{ course.category or 'General' }}</span><span class="px-chip">{{ course.level }}</span>{% if e.status == 'Completed' %}<span class="px-chip ok">{{ icon('check', 12) }} Completed</span>{% endif %}</p>
+        <h1>{{ course.title }}</h1>
+        <div class="px-banner-meta">
+            <span>{{ icon('user', 15) }} {{ course.instructor }}</span>
+            <span>{{ icon('layers', 15) }} {{ total }} lessons</span>
+            {% if quizzes %}<span>{{ icon('quiz', 15) }} {{ quizzes|length }} quiz{{ 'zes' if quizzes|length != 1 }}</span>{% endif %}
+            {% if assignments %}<span>{{ icon('file', 15) }} {{ assignments|length }} assignment{{ 's' if assignments|length != 1 }}</span>{% endif %}
+        </div>
+        <div class="banner-progress"><div class="progress light"><span style="width: {{ e.progress }}%"></span></div><strong>{{ done }}/{{ total }}</strong></div>
+        <div class="banner-actions mt">
+        {% if e.status == 'Completed' and e.certificate_code %}
+            <a class="btn btn-white btn-lg" href="{{ url_for('public.certificate', enrollment_id=e.id) }}">{{ icon('award', 18) }}<span>View certificate</span></a>
+        {% elif next_lesson %}
+            <a class="btn btn-white btn-lg" href="{{ url_for('portal.lesson', id=course.id, lid=next_lesson.id) }}">{{ icon('play', 16) }}<span>{{ 'Start course' if done == 0 else 'Continue learning' }}</span></a>
+            <span class="px-next-hint">Up next: <strong>{{ next_lesson.title }}</strong></span>
+        {% endif %}
+        </div>
+    </div>
+    <div class="px-hero-ring">
+        <div class="ring big" style="--p: {{ e.progress }}; --c: #fff"><div class="ring-inner"><strong>{{ e.progress }}%</strong><small>complete</small></div></div>
+    </div>
+</section>
+
+{% if e.payment_status == 'Pending' %}
+<div class="alert-bar warn">{{ icon('card', 18) }}<span>Your payment of <strong>{{ e.amount|amount }}</strong> is awaiting confirmation. You can start learning in the meantime.</span>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('portal.checkout', course_id=course.id) }}">Pay online</a></div>
+{% endif %}
+
+<div class="portal-grid">
+<div class="px-col">
+    <section class="panel">
+        <div class="panel-head"><h2 class="panel-title">Course content</h2><span class="muted small">{{ total }} lessons</span></div>
+        {% if outline %}
+        <div class="accordion">
+            {% for m in outline %}
+            {% set mdone = m.lessons|selectattr('done')|list|length %}
+            <details class="acc-item" open>
+                <summary>
+                    <span class="acc-title">{{ icon('chevron-right', 16) }} {{ m.module.title }}</span>
+                    <span class="px-mod-meta">
+                        {% if m.lessons and mdone == m.lessons|length %}<span class="pill-ok">{{ icon('check', 11) }} Done</span>{% endif %}
+                        <span class="muted small">{{ mdone }}/{{ m.lessons|length }} · {{ m.minutes|minutes }}</span>
+                        <span class="px-mod-bar"><span style="width: {{ ((mdone / m.lessons|length) * 100)|round|int if m.lessons else 0 }}%"></span></span>
+                    </span>
+                </summary>
+                <ul class="lesson-list linked">
+                    {% for l in m.lessons %}
+                    <li class="{{ 'done' if l.done }} {{ 'lesson-lock' if l.locked }}">
+                        <a href="{{ url_for('portal.lesson', id=course.id, lid=l.id) }}">
+                            <span class="lesson-check">{{ icon('lock' if l.locked else ('check-circle' if l.done else ('play-circle' if l.video_url else 'circle')), 18) }}</span>
+                            <span class="grow">{{ l.title }}{% if l.files %} <span class="muted tiny">{{ icon('paperclip', 12) }}{{ l.files|length }}</span>{% endif %}</span>
+                            <span class="muted small">{% if l.locked %}Unlocks {{ l.unlock_on|datefmt }}{% else %}{{ l.duration_min|minutes if l.duration_min }}{% endif %}</span>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </details>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">The instructor hasn't published lessons yet. Check the announcements for updates.</p>
+        {% endif %}
+    </section>
+
+{% if quizzes or assignments or sessions %}
+    {% if quizzes or assignments %}
+    <section class="panel" id="assessments">
+        <div class="panel-head"><h2 class="panel-title">Assessments</h2>{% if e.score is not none %}<span class="pill-info">Score {{ e.score }}% · {{ e.grade }}</span>{% endif %}</div>
+        {% for q in quizzes if q.questions %}
+        <div class="item-row">
+            <span class="item-icon {{ 'green' if q.passed }}">{{ icon('quiz', 18) }}</span>
+            <div class="grow"><h4><a class="link-strong" href="{{ url_for('portal.quiz', qid=q.id) }}">{{ q.title }}</a></h4>
+                <div class="meta"><span>{{ q.questions }} questions</span><span>Pass {{ q.pass_mark }}%</span>{% if q.max_attempts %}<span>{{ q.attempts }}/{{ q.max_attempts }} attempts</span>{% endif %}</div></div>
+            {% if q.passed %}<span class="pill-ok">Passed · {{ q.best|round|int }}%</span>{% elif q.attempts %}<span class="pill-warn">Best {{ q.best|round|int }}%</span>{% endif %}
+            <a class="btn btn-soft btn-sm" href="{{ url_for('portal.quiz', qid=q.id) }}">{{ 'Retake' if q.attempts else 'Start' }}</a>
+        </div>
+        {% endfor %}
+        {% for a in assignments %}
+        <div class="item-row">
+            <span class="item-icon amber">{{ icon('file', 18) }}</span>
+            <div class="grow"><h4><a class="link-strong" href="{{ url_for('portal.assignment', aid=a.id) }}">{{ a.title }}</a></h4>
+                <div class="meta">{% if a.due_date %}<span>Due {{ a.due_date|datefmt }}</span>{% endif %}<span>{{ a.max_points }} pts</span></div></div>
+            {% if a.score is not none %}<span class="pill-ok">{{ a.score|round(1) }}/{{ a.max_points }}</span>
+            {% elif a.submitted_at %}<span class="pill-info">Submitted</span>
+            {% elif a.due_date and a.due_date < now.strftime('%Y-%m-%d') %}<span class="pill-bad">Overdue</span>
+            {% else %}<span class="pill-warn">To do</span>{% endif %}
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+    {% if sessions %}
+    <section class="panel" id="sessions">
+        <div class="panel-head"><h2 class="panel-title">Live sessions</h2><a class="link small" href="{{ url_for('portal.calendar_view') }}">Calendar</a></div>
+        {% set nowstr = now.strftime('%Y-%m-%d %H:%M') %}
+        {% for s in sessions %}
+        {% set past = s.starts_at < nowstr %}
+        <div class="item-row">
+            <span class="item-icon {{ 'green' if past else '' }}">{{ icon('video', 18) }}</span>
+            <div class="grow"><h4>{{ s.title }}</h4>
+                <div class="meta"><span>{{ s.starts_at|datefmt }} · {{ s.starts_at[11:16] }}</span><span>{{ s.duration_min|minutes }}</span></div>
+                {% if s.notes %}<p class="small muted">{{ s.notes }}</p>{% endif %}</div>
+            {% if past %}{% if s.attendance %}<span class="{{ 'pill-ok' if s.attendance in ['Present', 'Late'] else 'pill-bad' if s.attendance == 'Absent' else 'pill-info' }}">{{ s.attendance }}</span>{% endif %}
+            {% elif s.meeting_url %}<a class="btn btn-primary btn-sm" href="{{ s.meeting_url }}" target="_blank" rel="noopener">{{ icon('video', 14) }}<span>Join</span></a>{% endif %}
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+{% endif %}
+</div>
+
+    <aside>
+        {% if announcements %}
+        <div class="panel">
+            <div class="panel-head"><h3>{{ icon('megaphone', 18) }} Course updates</h3></div>
+            {% for a in announcements %}
+            <article class="announcement compact {{ 'pinned' if a.pinned }}">
+                <strong>{% if a.pinned %}{{ icon('pin', 13) }} {% endif %}{{ a.title }}</strong>
+                <p class="small">{{ a.body|nl2br }}</p>
+                <p class="muted tiny">{{ a.created_at|timeago }}</p>
+            </article>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('portal.review', id=course.id) }}" class="panel">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <div class="panel-head"><h3>{{ icon('star', 18) }} {{ 'Your review' if review else 'Rate this course' }}</h3></div>
+            <div class="star-input" role="radiogroup" aria-label="Rating">
+                {% for s in [5, 4, 3, 2, 1] %}
+                <input type="radio" name="rating" value="{{ s }}" id="r{{ s }}" {{ 'checked' if review and review.rating == s }}>
+                <label for="r{{ s }}" title="{{ s }} star{{ 's' if s > 1 }}">{{ icon('star', 26) }}</label>
+                {% endfor %}
+            </div>
+            <textarea name="comment" rows="3" placeholder="What did you think? (optional)" maxlength="1000">{{ review.comment if review and review.comment }}</textarea>
+            <button class="btn btn-primary btn-block mt" type="submit">{{ 'Update review' if review else 'Submit review' }}</button>
+        </form>
+
+        <div class="panel">
+            <div class="panel-head"><h3>{{ icon('info', 18) }} Details</h3></div>
+            <dl class="facts">
+                <div><dt>Enrolled</dt><dd>{{ e.enrollment_date|datefmt }}</dd></div>
+                <div><dt>Status</dt><dd>{{ badge(e.status) }}</dd></div>
+                <div><dt>Payment</dt><dd>{{ badge(e.payment_status) }}</dd></div>
+                {% if e.grade %}<div><dt>Grade</dt><dd><strong>{{ e.grade }}</strong></dd></div>{% endif %}
+                {% if course.end_date %}<div><dt>Ends</dt><dd>{{ course.end_date|datefmt }}</dd></div>{% endif %}
+            </dl>
+            <div class="mt">{{ post_button(url_for('portal.leave', id=course.id), 'Leave course', 'logout', 'btn-danger-ghost btn-sm', 'Leave “' ~ course.title ~ '”? Your progress will be kept if you re-enroll later.') }}</div>
+        </div>
+    </aside>
+</div>
+{% endblock %}

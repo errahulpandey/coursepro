@@ -1,0 +1,29 @@
+{% extends "layouts/base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Choose a new password{% endblock %}
+{% block body %}
+<button class="icon-btn theme-toggle floating" data-theme-toggle aria-label="Toggle theme">
+    <span class="show-light">{{ icon('moon') }}</span><span class="show-dark">{{ icon('sun') }}</span>
+</button>
+<div class="auth" id="main">
+    {% set hero_title = "Almost there." %}
+    {% set hero_points = ["Use at least 8 characters", "Mix letters and numbers", "Avoid passwords you use elsewhere"] %}
+    {% include "auth/_hero.html" %}
+    <section class="auth-main">
+        <div class="auth-card">
+            <h1>Choose a new password</h1>
+            <p class="muted">After saving you can log in with your new password.</p>
+            <form method="POST" class="stack">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <label class="field"><span>New password</span>
+                    <div class="input-icon">{{ icon('lock', 16) }}<input type="password" name="password" minlength="8" required autofocus autocomplete="new-password" id="pw">
+                        <button type="button" class="pw-toggle" aria-label="Show password">Show</button></div>
+                    <div class="pw-meter" id="pwMeter"><span></span></div></label>
+                <label class="field"><span>Confirm password</span>
+                    <div class="input-icon">{{ icon('lock', 16) }}<input type="password" name="confirm_password" minlength="8" required autocomplete="new-password"></div></label>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">Save password {{ icon('check', 16) }}</button>
+            </form>
+        </div>
+    </section>
+</div>
+{% endblock %}

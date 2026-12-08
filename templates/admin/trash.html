@@ -1,0 +1,20 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, post_button, delete_button, pagination, empty_state %}
+{% block title %}Trash{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Trash</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Trash</h1><p class="muted">Deleted courses and students are kept here, with everything that belonged to them, until you restore or purge them.</p></div>
+    {% if page.total %}<div class="actions">{{ post_button(url_for('admin.trash_empty'), 'Empty trash', 'trash', 'btn-danger-ghost', 'Permanently delete everything in the trash?') }}</div>{% endif %}</div>
+<div class="panel">
+    {% for t in page.items %}
+    <div class="item-row">
+        <span class="item-icon {{ 'amber' if t.entity == 'course' else '' }}">{{ icon('book' if t.entity == 'course' else 'user', 18) }}</span>
+        <div class="grow"><h4>{{ t.label }}</h4>
+            <div class="meta"><span>{{ t.entity|capitalize }}</span><span>{{ (t.payload|length / 1024)|round(1) }} KB snapshot</span><span>Deleted {{ t.deleted_at|timeago }}{% if t.deleted_by_name %} by {{ t.deleted_by_name }}{% endif %}</span></div></div>
+        {{ post_button(url_for('admin.trash_restore', id=t.id), 'Restore', 'restore', 'btn-soft btn-sm') }}
+        {{ delete_button(url_for('admin.trash_purge', id=t.id), 'Delete forever', 'Permanently delete “' ~ t.label ~ '”? This cannot be undone.', compact=true) }}
+    </div>
+    {% else %}{{ empty_state('trash', 'Trash is empty', 'Deleted courses and students will appear here.') }}{% endfor %}
+    {{ pagination(page, 'items') }}
+</div>
+{% endblock %}

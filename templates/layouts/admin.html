@@ -1,0 +1,109 @@
+{% extends "layouts/base.html" %}
+{% from "macros.html" import icon, avatar, role_badge, bell %}
+{% block body_class %}app{% endblock %}
+
+{% block body %}
+{% set ep = request.endpoint or '' %}
+<aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('admin.dashboard') }}">
+        <span class="brand-mark">{{ icon('grad', 20) }}</span>
+        <span class="brand-name">{{ site.site_name }}</span>
+    </a>
+
+    <nav class="side-nav">
+        <span class="nav-section">Overview</span>
+        <a href="{{ url_for('admin.dashboard') }}" class="{{ 'active' if ep == 'admin.dashboard' }}">{{ icon('dashboard') }}<span>Dashboard</span></a>
+        {% if is_admin %}<a href="{{ url_for('admin.reports') }}" class="{{ 'active' if ep == 'admin.reports' }}">{{ icon('chart') }}<span>Reports</span></a>{% endif %}
+        <a href="{{ url_for('admin.calendar_view') }}" class="{{ 'active' if ep in ['admin.calendar_view', 'admin.session_attendance'] }}">{{ icon('calendar') }}<span>Calendar</span></a>
+
+        <span class="nav-section">Academics</span>
+        <a href="{{ url_for('admin.courses') }}" class="{{ 'active' if ep.startswith('admin.course') or ep.startswith('admin.lesson') or ep.startswith('admin.quiz') or ep.startswith('admin.assignment') }}">{{ icon('book') }}<span>Courses</span></a>
+        <a href="{{ url_for('admin.media_library') }}" class="{{ 'active' if ep in ['admin.media_library'] }}">{{ icon('video') }}<span>Media library</span></a>
+        <a href="{{ url_for('admin.students') }}" class="{{ 'active' if ep.startswith('admin.student') }}">{{ icon('users') }}<span>Students</span></a>
+        <a href="{{ url_for('admin.enrollments') }}" class="{{ 'active' if ep.startswith('admin.enrollment') }}">{{ icon('clipboard') }}<span>Enrollments</span></a>
+        <a href="{{ url_for('admin.grading') }}" class="{{ 'active' if ep == 'admin.grading' }}">{{ icon('quiz') }}<span>Grading</span></a>
+
+        <span class="nav-section">Engagement</span>
+        <a href="{{ url_for('admin.announcements') }}" class="{{ 'active' if ep.startswith('admin.announcement') }}">{{ icon('megaphone') }}<span>Announcements</span></a>
+        <a href="{{ url_for('admin.reviews') }}" class="{{ 'active' if ep.startswith('admin.review') }}">{{ icon('star') }}<span>Reviews</span></a>
+        <a href="{{ url_for('admin.qa') }}" class="{{ 'active' if ep.startswith('admin.qa') }}">{{ icon('message') }}<span>Q&amp;A</span></a>
+        <a href="{{ url_for('admin.email') }}" class="{{ 'active' if ep == 'admin.email' }}">{{ icon('send') }}<span>Bulk email</span></a>
+
+        {% if is_admin %}
+        <span class="nav-section">Commerce</span>
+        <a href="{{ url_for('admin.payments') }}" class="{{ 'active' if ep.startswith('admin.payment') }}">{{ icon('wallet') }}<span>Payments</span></a>
+        <a href="{{ url_for('admin.coupons') }}" class="{{ 'active' if ep.startswith('admin.coupon') }}">{{ icon('tag') }}<span>Coupons</span></a>
+        {% endif %}
+
+        {% if is_admin %}
+        <span class="nav-section">System</span>
+        <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep.startswith('admin.user') }}">{{ icon('shield') }}<span>Users & roles</span></a>
+        <a href="{{ url_for('admin.settings_page') }}" class="{{ 'active' if ep == 'admin.settings_page' }}">{{ icon('settings') }}<span>Settings</span></a>
+        <a href="{{ url_for('admin.activity') }}" class="{{ 'active' if ep == 'admin.activity' }}">{{ icon('activity') }}<span>Activity log</span></a>
+        <a href="{{ url_for('admin.email_log') }}" class="{{ 'active' if ep == 'admin.email_log' }}">{{ icon('mail') }}<span>Email log</span></a>
+        <a href="{{ url_for('admin.trash') }}" class="{{ 'active' if ep == 'admin.trash' }}">{{ icon('trash') }}<span>Trash</span></a>
+        {% endif %}
+    </nav>
+
+    <a class="side-link" href="{{ url_for('public.landing') }}" target="_blank">{{ icon('globe', 16) }}<span>View public site</span>{{ icon('external', 13) }}</a>
+
+    <div class="side-footer">
+        <a class="side-user" href="{{ url_for('auth.account') }}">
+            {{ avatar(current_user.full_name or current_user.username, 'sm', current_user.avatar_path) }}
+            <div>
+                <strong>{{ current_user.full_name or current_user.username }}</strong>
+                <small>{{ current_user.role|capitalize }}</small>
+            </div>
+        </a>
+        <a class="icon-btn" href="{{ url_for('auth.logout') }}" title="Log out">{{ icon('logout') }}</a>
+    </div>
+</aside>
+<div class="sidebar-backdrop" data-toggle-class="nav-open"></div>
+
+<div class="shell">
+    <header class="topbar">
+        <button class="icon-btn menu-toggle" data-toggle-class="nav-open" aria-label="Open menu">{{ icon('menu') }}</button>
+        <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="{{ url_for('admin.dashboard') }}">{{ icon('home', 15) }}</a>
+            {% block crumbs %}{% endblock %}
+        </nav>
+        <form class="global-search" action="{{ url_for('admin.students') }}" method="GET" id="globalSearchForm">
+            {{ icon('search', 16) }}
+            <input type="search" name="q" placeholder="Search students…" id="globalSearch" autocomplete="off">
+            <select id="searchScope" aria-label="Search in">
+                <option value="{{ url_for('admin.students') }}">Students</option>
+                <option value="{{ url_for('admin.courses') }}">Courses</option>
+                <option value="{{ url_for('admin.enrollments') }}">Enrollments</option>
+            </select>
+            <kbd>/</kbd>
+        </form>
+        <div class="topbar-actions">
+            {{ bell(url_for('auth.notifications')) }}
+            <button class="icon-btn theme-toggle" data-theme-toggle aria-label="Toggle theme">
+                <span class="show-light">{{ icon('moon') }}</span><span class="show-dark">{{ icon('sun') }}</span>
+            </button>
+            <div class="dropdown">
+                <button class="btn btn-primary btn-sm" data-dropdown>{{ icon('plus', 16) }}<span class="hide-mobile">Create</span>{{ icon('chevron-down', 14) }}</button>
+                <div class="dropdown-menu">
+                    <a href="{{ url_for('admin.course_new') }}">{{ icon('book', 16) }} New course</a>
+                    <a href="{{ url_for('admin.media_library') }}">{{ icon('video', 16) }} Upload video / notes</a>
+                    <a href="{{ url_for('admin.student_new') }}">{{ icon('user', 16) }} New student</a>
+                    <a href="{{ url_for('admin.enrollments') }}#enroll">{{ icon('clipboard', 16) }} New enrollment</a>
+                    <a href="{{ url_for('admin.announcements') }}#compose">{{ icon('megaphone', 16) }} Announcement</a>
+                    <hr>
+                    <a href="{{ url_for('admin.student_import') }}">{{ icon('upload', 16) }} Import students</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="page" id="main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">
+        <span>© {{ now.year }} {{ site.site_name }}</span>
+        <span>Signed in as {{ role_badge(current_user.role) }}</span>
+    </footer>
+</div>
+{% endblock %}

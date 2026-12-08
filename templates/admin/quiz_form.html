@@ -1,0 +1,101 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, delete_button, empty_state %}
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block crumbs %}
+<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.courses') }}">Courses</a>
+<span>{{ icon('chevron-right', 14) }}</span><a class="truncate" href="{{ url_for('admin.course_detail', id=course.id, tab='assessments') }}">{{ course.title }}</a>
+<span>{{ icon('chevron-right', 14) }}</span><span>{{ quiz.title }}</span>
+{% endblock %}
+
+{% macro option_inputs(opts, correct, prefix) -%}
+{% set padded = (opts or []) + ['', '', '', ''] %}
+{% for i in range([padded|length, 6]|min) %}
+{% if i < 4 or (opts and i < opts|length + 1) %}
+<div class="opt-row">
+    <input type="radio" name="correct" value="{{ i }}" {{ 'checked' if correct == i }} title="Mark as correct answer" aria-label="Option {{ i + 1 }} is correct" required>
+    <input type="text" name="options" value="{{ padded[i] }}" placeholder="Option {{ i + 1 }}{{ ' (optional)' if i >= 2 }}" {{ 'required' if i < 2 }}>
+</div>
+{% endif %}
+{% endfor %}
+{%- endmacro %}
+
+{% block content %}
+<div class="page-head">
+    <div><p class="eyebrow muted">{{ course.title }} · Quiz</p><h1>{{ quiz.title }}</h1>
+        <p class="muted">{{ questions|length }} question{{ 's' if questions|length != 1 }} · {{ questions|sum(attribute='points') }} points · pass mark {{ quiz.pass_mark }}%</p></div>
+    <div class="actions">
+        <a class="btn btn-ghost" href="{{ url_for('admin.quiz_results', qid=quiz.id) }}">{{ icon('chart', 16) }}<span>Results ({{ stats.attempts or 0 }})</span></a>
+        {{ delete_button(url_for('admin.quiz_delete', qid=quiz.id), 'Delete quiz', 'Delete this quiz with all questions and attempts?') }}
+    </div>
+</div>
+
+<div class="grid-2-1">
+    <div class="stack">
+        <div class="panel">
+            <div class="panel-head"><h3>Questions</h3><span class="muted small">Green radio = correct answer</span></div>
+            {% for q in questions %}
+            <details class="q-edit">
+                <summary>
+                    <span class="tab-count">{{ loop.index }}</span>
+                    <div class="grow"><strong>{{ q.text }}</strong>
+                        <ul class="opt-list">{% for o in q.options %}<li class="{{ 'correct' if loop.index0 == q.correct }}">{{ '✓' if loop.index0 == q.correct else '○' }} {{ o }}</li>{% endfor %}</ul>
+                    </div>
+                    <span class="muted small nowrap">{{ q.points }} pt{{ 's' if q.points != 1 }}</span>
+                    <span class="btn btn-ghost btn-icon" title="Edit">{{ icon('edit', 15) }}</span>
+                </summary>
+                <form method="POST" action="{{ url_for('admin.question_edit', qq=q.id) }}" class="stack mt">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <label class="field"><span>Question</span><textarea name="text" rows="2" required>{{ q.text }}</textarea></label>
+                    <div>{{ option_inputs(q.options, q.correct, 'e') }}</div>
+                    <div class="split">
+                        <label class="field" style="max-width:140px"><span>Points</span><input type="number" name="points" min="1" max="100" value="{{ q.points }}"></label>
+                        <div class="row-actions">
+                            <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 15) }}<span>Save</span></button>
+                        </div>
+                    </div>
+                </form>
+                <div class="right">{{ delete_button(url_for('admin.question_delete', qq=q.id), 'Delete question', 'Delete this question?') }}</div>
+            </details>
+            {% else %}
+                {{ empty_state('quiz', 'No questions yet', 'Add your first question with the form below.') }}
+            {% endfor %}
+        </div>
+
+        <form method="POST" action="{{ url_for('admin.question_add', qid=quiz.id) }}" class="panel" id="add-question">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <div class="panel-head"><h3>{{ icon('plus', 18) }} Add a question</h3></div>
+            <div class="stack">
+                <label class="field"><span>Question</span><textarea name="text" rows="2" placeholder="What does HTML stand for?" required></textarea></label>
+                <div><span class="muted small">Options: select the correct one</span>{{ option_inputs([], 0, 'n') }}</div>
+                <label class="field" style="max-width:140px"><span>Points</span><input type="number" name="points" min="1" max="100" value="1"></label>
+            </div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('plus', 16) }}<span>Add question</span></button></div>
+        </form>
+    </div>
+
+    <aside class="stack">
+        <form method="POST" class="panel">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <div class="panel-head"><h3>{{ icon('settings', 18) }} Quiz settings</h3></div>
+            <div class="stack">
+                <label class="field"><span>Title</span><input type="text" name="title" value="{{ quiz.title }}" required></label>
+                <label class="field"><span>Instructions</span><textarea name="description" rows="3">{{ quiz.description or '' }}</textarea></label>
+                <div class="row-2">
+                    <label class="field"><span>Pass mark (%)</span><input type="number" name="pass_mark" min="0" max="100" value="{{ quiz.pass_mark }}"></label>
+                    <label class="field"><span>Max attempts</span><input type="number" name="max_attempts" min="0" max="100" value="{{ quiz.max_attempts }}"><small class="muted">0 = unlimited</small></label>
+                </div>
+            </div>
+            <div class="form-actions"><button class="btn btn-primary btn-block" type="submit">{{ icon('check', 16) }}<span>Save settings</span></button></div>
+        </form>
+        <div class="panel">
+            <div class="panel-head"><h3>At a glance</h3></div>
+            <div class="mini-kpis">
+                <div><strong>{{ stats.takers or 0 }}</strong><span>students</span></div>
+                <div><strong>{{ stats.attempts or 0 }}</strong><span>attempts</span></div>
+                <div><strong>{{ (stats.avg|int ~ '%') if stats.avg is not none else '—' }}</strong><span>average</span></div>
+                <div><strong>{{ stats.passed or 0 }}</strong><span>passes</span></div>
+            </div>
+        </div>
+    </aside>
+</div>
+{% endblock %}

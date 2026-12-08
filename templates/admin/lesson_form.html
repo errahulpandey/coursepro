@@ -1,0 +1,90 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, file_list %}
+{% block title %}{{ 'Edit lesson' if lesson else 'New lesson' }}{% endblock %}
+{% block crumbs %}
+<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.courses') }}">Courses</a>
+<span>{{ icon('chevron-right', 14) }}</span><a class="truncate" href="{{ url_for('admin.course_detail', id=course.id, tab='curriculum') }}">{{ course.title }}</a>
+<span>{{ icon('chevron-right', 14) }}</span><span>{{ 'Edit lesson' if lesson else 'New lesson' }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <p class="eyebrow muted">{{ course.title }} · {{ module.title }}</p>
+        <h1>{{ 'Edit lesson' if lesson else 'Add a lesson' }}</h1>
+    </div>
+</div>
+
+<form method="POST" class="form-layout" enctype="multipart/form-data" data-upload-progress>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-card">
+        <div class="form-section">
+            <label class="field"><span>Lesson title *</span>
+                <input type="text" name="title" value="{{ lesson.title if lesson }}" required maxlength="150" placeholder="e.g. Variables and data types" autofocus></label>
+        </div>
+
+        <div class="form-section">
+            <h3>{{ icon('video', 16) }} Lecture video</h3>
+            {% if lesson and lesson.video_path %}
+            <div class="media-current">
+                <video src="{{ url_for('media.serve', kind='videos', name=lesson.video_path) }}" controls preload="metadata"></video>
+                <div class="media-meta">
+                    <strong>{{ lesson.video_name }}</strong><span class="muted small">{{ lesson.video_size|filesize }}</span>
+                    <label class="check"><input type="checkbox" name="remove_video"> <span>Remove this video</span></label>
+                </div>
+            </div>
+            {% endif %}
+            <label class="dropzone-field" data-dropzone>
+                <input type="file" name="video_file" accept="video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogv,.mov,.m4v">
+                <span class="dz-icon">{{ icon('upload', 22) }}</span>
+                <span class="dz-text"><strong>{{ 'Replace video' if lesson and lesson.video_path else 'Upload a video file' }}</strong><small>MP4, WebM, MOV, OGV · up to 500 MB · drag &amp; drop or click</small></span>
+                <span class="dz-file" data-dz-name></span>
+            </label>
+            <label class="field"><span>…or link a YouTube / Vimeo video</span>
+                <div class="input-icon">{{ icon('play-circle', 16) }}<input type="url" name="video_url" value="{{ lesson.video_url if lesson and lesson.video_url }}" placeholder="https://www.youtube.com/watch?v=…"></div>
+                <small class="muted">If both are set, the uploaded video is shown.</small></label>
+        </div>
+
+        <div class="form-section">
+            <h3>{{ icon('note', 16) }} Lecture notes</h3>
+            {% if lesson and lesson.notes_path %}
+            <div class="file-list"><li style="list-style:none">{{ icon('file', 15) }}<a href="{{ url_for('media.serve', kind='notes', name=lesson.notes_path) }}" target="_blank">{{ lesson.notes_name }}</a><span class="muted tiny">{{ lesson.notes_size|filesize }}</span>
+                <label class="check"><input type="checkbox" name="remove_notes"> <span class="small">Remove</span></label></li></div>
+            {% endif %}
+            <label class="dropzone-field" data-dropzone>
+                <input type="file" name="notes_file" accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md,.odt,.odp">
+                <span class="dz-icon">{{ icon('file', 22) }}</span>
+                <span class="dz-text"><strong>{{ 'Replace notes' if lesson and lesson.notes_path else 'Upload notes' }}</strong><small>PDF (shown in a built-in viewer), Word, PowerPoint, text · up to 20 MB</small></span>
+                <span class="dz-file" data-dz-name></span>
+            </label>
+        </div>
+
+        <div class="form-section">
+            <label class="field"><span>Lesson content <em class="muted">(Markdown supported)</em></span>
+                <textarea name="content" rows="16" class="mono" placeholder="## Heading&#10;&#10;Write **bold**, *italic*, `code`, lists and [links](https://…).&#10;&#10;```&#10;code block&#10;```">{{ lesson.content if lesson }}</textarea>
+                <small class="muted">Formatting: <code>## heading</code> <code>**bold**</code> <code>*italic*</code> <code>`code`</code> <code>- list</code> <code>&gt; quote</code> <code>[text](url)</code> <code>```</code> code blocks</small></label>
+        </div>
+        <div class="form-section">
+            <h3>{{ icon('paperclip', 16) }} Extra resources</h3>
+            {% if files %}{{ file_list(files, can_delete=true) }}{% else %}<p class="muted small">No files attached yet.</p>{% endif %}
+            <label class="field"><span>Add files <em class="muted">(PDF, Office docs, ZIP, images · max 20 MB each)</em></span><input type="file" name="files" multiple></label>
+        </div>
+    </div>
+    <aside class="form-side">
+        <div class="form-card">
+            <div class="form-section">
+                <h3>Settings</h3>
+                <label class="field"><span>Duration (minutes)</span><input type="number" name="duration_min" min="0" value="{{ lesson.duration_min if lesson else 10 }}"></label>
+                <label class="field"><span>Drip: unlock after (days)</span><input type="number" name="unlock_after_days" min="0" max="3650" value="{{ lesson.unlock_after_days if lesson and lesson.unlock_after_days else 0 }}"><small class="muted">Days after a student enrolls. 0 = available immediately.</small></label>
+                <label class="switch"><input type="checkbox" name="is_preview" {{ 'checked' if lesson and lesson.is_preview }}><span class="slider"></span><span>Mark as free preview</span></label>
+            </div>
+            <div class="form-actions stack-actions">
+                <button type="submit" class="btn btn-primary btn-block">{{ icon('check', 16) }}<span>{{ 'Save lesson' if lesson else 'Add lesson' }}</span></button>
+                {% if lesson %}<button type="submit" name="stay" value="1" class="btn btn-ghost btn-block">{{ icon('check', 16) }}<span>Save &amp; keep editing</span></button>{% endif %}
+                {% if not lesson %}<button type="submit" name="add_another" value="1" class="btn btn-ghost btn-block">{{ icon('plus', 16) }}<span>Save & add another</span></button>{% endif %}
+                <a class="btn btn-ghost btn-block" href="{{ url_for('admin.course_detail', id=course.id, tab='curriculum') }}">Cancel</a>
+            </div>
+        </div>
+    </aside>
+</form>
+{% endblock %}

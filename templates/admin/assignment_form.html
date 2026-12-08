@@ -1,0 +1,32 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, delete_button %}
+{% block title %}{{ 'Edit assignment' if a else 'New assignment' }}{% endblock %}
+{% block crumbs %}
+<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.courses') }}">Courses</a>
+<span>{{ icon('chevron-right', 14) }}</span><a class="truncate" href="{{ url_for('admin.course_detail', id=course.id, tab='assessments') }}">{{ course.title }}</a>
+<span>{{ icon('chevron-right', 14) }}</span><span>{{ 'Edit assignment' if a else 'New assignment' }}</span>
+{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow muted">{{ course.title }}</p><h1>{{ 'Edit assignment' if a else 'New assignment' }}</h1></div>
+    {% if a %}<div class="actions">{{ delete_button(url_for('admin.assignment_delete', aid=a.id), 'Delete', 'Delete this assignment and all submissions?') }}</div>{% endif %}
+</div>
+<form method="POST" class="form-layout">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-card"><div class="form-section">
+        <label class="field"><span>Title *</span><input type="text" name="title" value="{{ a.title if a }}" required maxlength="150" autofocus></label>
+        <label class="field"><span>Instructions <em class="muted">(Markdown supported)</em></span><textarea name="instructions" rows="12" placeholder="Describe the task, deliverables and how it will be graded.">{{ a.instructions if a and a.instructions }}</textarea></label>
+    </div></div>
+    <aside class="form-side"><div class="form-card">
+        <div class="form-section">
+            <h3>Settings</h3>
+            <label class="field"><span>Due date</span><input type="date" name="due_date" value="{{ a.due_date if a and a.due_date }}"></label>
+            <label class="field"><span>Max points</span><input type="number" name="max_points" min="1" max="1000" value="{{ a.max_points if a else 100 }}"></label>
+            <label class="switch"><input type="checkbox" name="allow_file" {{ 'checked' if not a or a.allow_file }}><span class="slider"></span><span>Allow file upload</span></label>
+        </div>
+        <div class="form-actions stack-actions">
+            <button type="submit" class="btn btn-primary btn-block">{{ icon('check', 16) }}<span>{{ 'Save' if a else 'Create & notify students' }}</span></button>
+            <a class="btn btn-ghost btn-block" href="{{ url_for('admin.course_detail', id=course.id, tab='assessments') }}">Cancel</a>
+        </div>
+    </div></aside>
+</form>
+{% endblock %}

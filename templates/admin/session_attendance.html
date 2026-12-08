@@ -1,0 +1,53 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, delete_button, empty_state %}
+{% block title %}Attendance · {{ s.title }}{% endblock %}
+{% block crumbs %}
+<span>{{ icon('chevron-right', 14) }}</span><a class="truncate" href="{{ url_for('admin.course_detail', id=course.id, tab='sessions') }}">{{ course.title }}</a>
+<span>{{ icon('chevron-right', 14) }}</span><span>{{ s.title }}</span>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div><p class="eyebrow muted">{{ course.title }} · Live session</p><h1>{{ s.title }}</h1>
+        <p class="muted">{{ icon('calendar', 14) }} {{ s.starts_at|datefmt }} at {{ s.starts_at[11:16] }} · {{ s.duration_min|minutes }}</p></div>
+    <div class="actions">
+        {% if s.meeting_url %}<a class="btn btn-soft" href="{{ s.meeting_url }}" target="_blank" rel="noopener">{{ icon('video', 16) }}<span>Open meeting</span></a>{% endif %}
+        {{ delete_button(url_for('admin.session_delete', sid=s.id), 'Delete', 'Delete this session and its attendance?') }}
+    </div>
+</div>
+<div class="grid-2-1">
+    <form method="POST" class="panel">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="panel-head"><h3>{{ icon('clipboard', 18) }} Attendance</h3>
+            <div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-mark-all="Present">Mark all present</button></div></div>
+        {% for st in students %}
+        <div class="item-row">
+            <span class="person grow">{{ avatar(st.name, 'sm') }}<span><strong>{{ st.name }}</strong><small class="muted">{{ st.email }}</small></span></span>
+            <div class="att-opts" role="radiogroup" aria-label="Attendance for {{ st.name }}">
+                {% for opt in ATTENDANCE_STATUSES %}
+                <label><input type="radio" name="att_{{ st.enrollment_id }}" value="{{ opt }}" {{ 'checked' if st.status == opt }}><span class="a-{{ opt|lower }}">{{ opt }}</span></label>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}{{ empty_state('users', 'No students enrolled', 'Enroll students in this course to take attendance.') }}{% endfor %}
+        {% if students %}<div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>Save attendance</span></button></div>{% endif %}
+    </form>
+    <aside class="stack">
+        <div class="panel">
+            <div class="panel-head"><h3>Summary</h3></div>
+            <div class="mini-kpis">{% for k, v in counts.items() %}<div><strong>{{ v }}</strong><span>{{ k }}</span></div>{% endfor %}</div>
+        </div>
+        <form method="POST" action="{{ url_for('admin.session_edit', sid=s.id) }}" class="panel">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <div class="panel-head"><h3>{{ icon('edit', 18) }} Edit session</h3></div>
+            <div class="stack">
+                <label class="field"><span>Title</span><input type="text" name="title" value="{{ s.title }}" required></label>
+                <label class="field"><span>Starts at</span><input type="datetime-local" name="starts_at" value="{{ s.starts_at|replace(' ', 'T') }}"></label>
+                <label class="field"><span>Duration (min)</span><input type="number" name="duration_min" value="{{ s.duration_min }}" min="5" max="600"></label>
+                <label class="field"><span>Meeting link</span><input type="url" name="meeting_url" value="{{ s.meeting_url or '' }}"></label>
+                <label class="field"><span>Notes</span><textarea name="notes" rows="2">{{ s.notes or '' }}</textarea></label>
+            </div>
+            <div class="form-actions"><button class="btn btn-ghost btn-block" type="submit">Save changes</button></div>
+        </form>
+    </aside>
+</div>
+{% endblock %}

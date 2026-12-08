@@ -1,0 +1,47 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, post_button, pagination, empty_state %}
+{% block title %}Payments{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Payments</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Payments</h1><p class="muted">Every checkout, manual confirmation and refund, with printable receipts.</p></div>
+    <div class="actions"><a class="btn btn-ghost" href="{{ url_for('admin.export_csv', kind='payments') }}">{{ icon('download', 16) }}<span>Export</span></a></div></div>
+<section class="stats">
+    <div class="stat" style="--accent: var(--green)"><div class="stat-icon">{{ icon('wallet', 22) }}</div><div><p class="stat-label">Collected</p><p class="stat-value">{{ totals.paid|amount }}</p></div></div>
+    <div class="stat" style="--accent: var(--amber)"><div class="stat-icon">{{ icon('clock', 22) }}</div><div><p class="stat-label">Pending</p><p class="stat-value">{{ totals.pending|amount }}</p></div></div>
+    <div class="stat" style="--accent: var(--red)"><div class="stat-icon">{{ icon('restore', 22) }}</div><div><p class="stat-label">Refunded</p><p class="stat-value">{{ totals.refunded|amount }}</p></div></div>
+    <div class="stat" style="--accent: var(--violet)"><div class="stat-icon">{{ icon('tag', 22) }}</div><div><p class="stat-label">Coupon discounts</p><p class="stat-value">{{ totals.discounts|amount }}</p></div></div>
+</section>
+<nav class="tabs">
+    {% for key, label in [('', 'All'), ('paid', 'Paid'), ('pending', 'Pending'), ('refunded', 'Refunded'), ('failed', 'Failed')] %}
+    <a class="tab {{ 'active' if status == key }}" href="{{ url_with(status=key or None, page=None) }}">{{ label }}</a>
+    {% endfor %}
+</nav>
+<form class="toolbar" method="GET">
+    <input type="hidden" name="status" value="{{ status }}">
+    <div class="search-box">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Student, course, reference, coupon…"></div>
+    <select name="provider" onchange="this.form.submit()"><option value="">All methods</option>{% for p in providers %}<option value="{{ p }}" {{ 'selected' if provider == p }}>{{ p|capitalize }}</option>{% endfor %}</select>
+</form>
+<div class="panel">
+    {% if page.items %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>#</th><th>Student</th><th>Course</th><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th></th></tr></thead>
+        <tbody>{% for p in page.items %}
+        <tr>
+            <td class="muted">{{ p.id }}</td>
+            <td>{% if p.student_id %}<a class="link-strong" href="{{ url_for('admin.student_detail', id=p.student_id) }}">{{ p.student_name }}</a>{% else %}{{ p.student_name }}{% endif %}</td>
+            <td class="small">{{ p.course_title }}</td>
+            <td><strong>{{ p.amount|money }}</strong>{% if p.discount %}<div class="muted tiny">−{{ p.discount|money }}{% if p.coupon_code %} · {{ p.coupon_code }}{% endif %}</div>{% endif %}</td>
+            <td><span class="chip">{{ p.provider|capitalize }}</span>{% if p.reference %}<div class="muted tiny truncate" style="max-width:140px" title="{{ p.reference }}">{{ p.reference }}</div>{% endif %}</td>
+            <td>{% set pill = {'paid': 'pill-ok', 'pending': 'pill-warn', 'refunded': 'pill-info', 'failed': 'pill-bad'} %}<span class="{{ pill.get(p.status, 'pill-info') }}">{{ p.status|capitalize }}</span></td>
+            <td class="muted small nowrap">{{ (p.paid_at or p.created_at)|datefmt }}</td>
+            <td class="row-actions">
+                <a class="btn btn-ghost btn-icon" href="{{ url_for('public.receipt', payment_id=p.id) }}" target="_blank" title="Receipt">{{ icon('receipt', 15) }}</a>
+                {% if p.status in ['pending', 'failed'] %}{{ post_button(url_for('admin.payment_mark_paid', id=p.id), 'Mark paid', 'check', 'btn-soft btn-sm', 'Confirm you have received this payment?', request.full_path) }}{% endif %}
+                {% if p.status == 'paid' and p.amount > 0 %}{{ post_button(url_for('admin.payment_refund', id=p.id), '', 'restore', 'btn-danger-ghost btn-icon', 'Mark this payment as refunded?', request.full_path, title='Refund') }}{% endif %}
+            </td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state('wallet', 'No payments found', 'Payments appear here when students check out or you confirm an enrollment as paid.') }}{% endif %}
+    {{ pagination(page, 'payments') }}
+</div>
+{% endblock %}

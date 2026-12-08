@@ -1,0 +1,36 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Bulk email{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Bulk email</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Bulk email</h1><p class="muted">Send a message to a group of students{{ ' or staff' if is_admin }}.</p></div>
+    {% if is_admin %}<div class="actions"><a class="btn btn-ghost" href="{{ url_for('admin.email_log') }}">{{ icon('mail', 16) }}<span>Email log</span></a></div>{% endif %}</div>
+<div class="grid-2-1">
+    <form method="POST" class="panel">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="stack">
+            <div class="row-2">
+                <label class="field"><span>Send to</span>
+                    <select name="audience" id="audience">
+                        <option value="course">Students in a course</option>
+                        {% if is_admin %}<option value="active">All students with an active enrollment</option><option value="all">All students</option><option value="staff">All staff (admins &amp; instructors)</option>{% endif %}
+                    </select></label>
+                <label class="field" id="courseField"><span>Course</span>
+                    <select name="course_id">{% for c in courses %}<option value="{{ c.id }}">{{ c.title }}</option>{% endfor %}</select></label>
+            </div>
+            <label class="field"><span>Subject</span><input type="text" name="subject" required maxlength="200"></label>
+            <label class="field"><span>Message</span><textarea name="body" rows="10" required placeholder="Hi {name},&#10;&#10;…"></textarea><small class="muted">Use <code>{name}</code> to insert each recipient's name.</small></label>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit" data-confirm-submit="Send this email now?">{{ icon('send', 16) }}<span>Send email</span></button></div>
+    </form>
+    <aside class="panel">
+        <div class="panel-head"><h3>{{ icon('info', 18) }} How sending works</h3></div>
+        <p class="small muted">Emails go out in the background through the SMTP server configured in <b>Settings → Email</b>. If SMTP isn't set up, messages are only recorded in the email log so nothing is lost while you test.</p>
+    </aside>
+</div>
+<script>
+document.getElementById('audience').addEventListener('change', function () {
+    document.getElementById('courseField').style.display = this.value === 'course' ? '' : 'none';
+});
+</script>
+{% endblock %}

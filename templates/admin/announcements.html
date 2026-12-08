@@ -1,0 +1,50 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, post_button, delete_button, pagination, empty_state %}
+{% block title %}Announcements{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Announcements</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div><h1>Announcements</h1><p class="muted">Share news with all students or a specific course. Students see them in their portal.</p></div>
+</div>
+
+<div class="grid-1-2 reverse">
+    <form method="POST" class="panel sticky-panel" id="compose">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="panel-head"><h3>{{ icon('megaphone', 18) }} New announcement</h3></div>
+        <div class="stack">
+            <label class="field"><span>Audience</span>
+                <select name="course_id"><option value="">Everyone (all students)</option>{% for c in courses %}<option value="{{ c.id }}">{{ c.title }}</option>{% endfor %}</select></label>
+            <label class="field"><span>Title</span><input type="text" name="title" required maxlength="150" placeholder="e.g. Live Q&A this Friday"></label>
+            <label class="field"><span>Message</span><textarea name="body" rows="6" required placeholder="Write your announcement…"></textarea></label>
+            <label class="check"><input type="checkbox" name="pinned"> <span>Pin to top</span></label>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>Publish</span></button></div>
+    </form>
+
+    <div>
+        {% for a in page.items %}
+        <article class="panel announcement {{ 'pinned' if a.pinned }}">
+            <div class="ann-head">
+                <div>
+                    <h3>{% if a.pinned %}<span class="pin">{{ icon('pin', 14) }}</span>{% endif %}{{ a.title }}</h3>
+                    <p class="muted tiny">
+                        {{ avatar(a.author or 'Staff', 'xs') }} {{ a.author or 'Staff' }} · {{ a.created_at|timeago }} ·
+                        {% if a.course_title %}<a class="link" href="{{ url_for('admin.course_detail', id=a.course_id, tab='announcements') }}">{{ a.course_title }}</a>{% else %}<span class="chip tiny-chip">Everyone</span>{% endif %}
+                    </p>
+                </div>
+                <div class="row-actions">
+                    {{ post_button(url_for('admin.announcement_pin', id=a.id), '', 'pin', 'btn-ghost btn-icon' ~ (' active' if a.pinned else ''), title='Unpin' if a.pinned else 'Pin') }}
+                    <a class="btn btn-ghost btn-icon" href="{{ url_for('admin.announcement_edit', id=a.id) }}" title="Edit">{{ icon('edit', 16) }}</a>
+                    {{ delete_button(url_for('admin.announcement_delete', id=a.id), 'Delete', 'Delete this announcement?', compact=true) }}
+                </div>
+            </div>
+            <p>{{ a.body|nl2br }}</p>
+        </article>
+        {% else %}
+        <div class="panel">{{ empty_state('megaphone', 'No announcements yet', 'Publish your first announcement using the form.') }}</div>
+        {% endfor %}
+        {{ pagination(page, 'announcements') }}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, pagination, empty_state %}
+{% block title %}Grading{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Grading</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Grading</h1><p class="muted">Review assignment submissions. Grades feed into each student's course score automatically.</p></div></div>
+<nav class="tabs">
+    <a class="tab {{ 'active' if status == 'pending' }}" href="{{ url_for('admin.grading') }}">To grade <span class="tab-count">{{ pending }}</span></a>
+    <a class="tab {{ 'active' if status != 'pending' }}" href="{{ url_for('admin.grading', status='graded') }}">Graded</a>
+</nav>
+<div class="stack">
+{% for s in page.items %}
+<div class="panel">
+    <div class="panel-head">
+        <span class="person">{{ avatar(s.name, 'sm') }}<span><strong>{{ s.name }}</strong><small class="muted">{{ s.assignment }} · <a class="link" href="{{ url_for('admin.course_detail', id=s.course_id, tab='assessments') }}">{{ s.course }}</a></small></span></span>
+        <span class="muted small">Submitted {{ s.submitted_at|timeago }}{% if s.due_date and s.submitted_at[:10] > s.due_date %} · <span class="pill-warn">Late</span>{% endif %}</span>
+    </div>
+    {% if s.body %}<div class="prose small" style="font-size:14px">{{ s.body|markdown }}</div>{% endif %}
+    {% if s.file_path %}<ul class="file-list mt"><li>{{ icon('paperclip', 15) }}<a href="{{ url_for('media.serve', kind='submissions', name=s.file_path) }}" target="_blank" rel="noopener">{{ s.file_name }}</a></li></ul>{% endif %}
+    <form method="POST" action="{{ url_for('admin.submission_grade', sid=s.id) }}" class="row-2 mt" style="align-items:end">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <label class="field"><span>Feedback</span><textarea name="feedback" rows="2" placeholder="Optional feedback for the student">{{ s.feedback or '' }}</textarea></label>
+        <div class="split" style="align-items:end">
+            <label class="field"><span>Score (max {{ s.max_points }})</span><input type="number" name="score" min="0" max="{{ s.max_points }}" step="0.5" value="{{ s.score if s.score is not none }}" required></label>
+            <button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>{{ 'Update' if s.score is not none else 'Save grade' }}</span></button>
+        </div>
+    </form>
+</div>
+{% else %}
+<div class="panel">{{ empty_state('check-circle', 'All caught up!' if status == 'pending' else 'Nothing graded yet', 'New submissions will appear here.' if status == 'pending' else 'Graded submissions will be listed here.') }}</div>
+{% endfor %}
+</div>
+{{ pagination(page, 'submissions') }}
+{% endblock %}

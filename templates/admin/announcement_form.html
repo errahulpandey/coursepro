@@ -1,0 +1,22 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Edit announcement{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.announcements') }}">Announcements</a><span>{{ icon('chevron-right', 14) }}</span><span>Edit</span>{% endblock %}
+
+{% block content %}
+<div class="page-head"><div><h1>Edit announcement</h1></div></div>
+<form method="POST" class="form-card narrow">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-section">
+        <label class="field"><span>Audience</span>
+            <select name="course_id"><option value="">Everyone (all students)</option>{% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if a.course_id == c.id }}>{{ c.title }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Title</span><input type="text" name="title" value="{{ a.title }}" required></label>
+        <label class="field"><span>Message</span><textarea name="body" rows="8" required>{{ a.body }}</textarea></label>
+        <label class="check"><input type="checkbox" name="pinned" {{ 'checked' if a.pinned }}> <span>Pin to top</span></label>
+    </div>
+    <div class="form-actions">
+        <a class="btn btn-ghost" href="{{ url_for('admin.announcements') }}">Cancel</a>
+        <button class="btn btn-primary" type="submit">{{ icon('check', 16) }}<span>Save</span></button>
+    </div>
+</form>
+{% endblock %}

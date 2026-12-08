@@ -1,0 +1,106 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, badge, stars, progress %}
+{% block title %}Reports{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Reports</span>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div><h1>Reports & analytics</h1><p class="muted">Revenue, enrollment and learning performance.</p></div>
+    <div class="actions">
+        <div class="segmented">
+            {% for m in [3, 6, 12] %}<a class="{{ 'active' if months == m }}" href="{{ url_for('admin.reports', months=m) }}">{{ m }}M</a>{% endfor %}
+        </div>
+        <a class="btn btn-ghost" href="{{ url_for('admin.export_csv', kind='payments') }}">{{ icon('download', 16) }}<span>Payments CSV</span></a>
+        <button class="btn btn-ghost no-print" onclick="window.print()">{{ icon('printer', 16) }}<span>Print</span></button>
+    </div>
+</div>
+
+{% set total_rev = monthly|sum(attribute='revenue') %}
+{% set total_enr = monthly|sum(attribute='enrollments') %}
+<section class="stats">
+    <div class="stat" style="--accent: var(--amber)"><div class="stat-icon">{{ icon('wallet', 22) }}</div><div><p class="stat-label">Revenue ({{ months }} months)</p><p class="stat-value">{{ total_rev|amount }}</p></div></div>
+    <div class="stat" style="--accent: var(--teal)"><div class="stat-icon">{{ icon('clipboard', 22) }}</div><div><p class="stat-label">Enrollments ({{ months }} months)</p><p class="stat-value">{{ total_enr }}</p></div></div>
+    <div class="stat" style="--accent: var(--green)"><div class="stat-icon">{{ icon('award', 22) }}</div><div><p class="stat-label">Completed</p><p class="stat-value">{{ status_split.get('Completed', 0) }}</p></div></div>
+    <div class="stat" style="--accent: var(--red)"><div class="stat-icon">{{ icon('x', 22) }}</div><div><p class="stat-label">Dropped</p><p class="stat-value">{{ status_split.get('Dropped', 0) }}</p></div></div>
+</section>
+
+<section class="grid-1-1">
+    <div class="panel">
+        <div class="panel-head"><h3>Monthly revenue</h3><span class="chip">Paid only</span></div>
+        <div class="bar-chart tall">
+            {% for m in monthly %}
+            <div class="bar-col" title="{{ m.label }}: {{ m.revenue|amount }}">
+                <div class="bar-track"><div class="bar amber" style="--h: {{ (m.revenue / rev_max * 100)|round(1) }}%">{% if m.revenue %}<span class="bar-val">{{ m.revenue|amount }}</span>{% endif %}</div></div>
+                <span class="bar-label">{{ m.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-head"><h3>Monthly enrollments</h3></div>
+        <div class="bar-chart tall">
+            {% for m in monthly %}
+            <div class="bar-col" title="{{ m.label }}: {{ m.enrollments }}">
+                <div class="bar-track"><div class="bar" style="--h: {{ (m.enrollments / enr_max * 100)|round(1) }}%">{% if m.enrollments %}<span class="bar-val">{{ m.enrollments }}</span>{% endif %}</div></div>
+                <span class="bar-label">{{ m.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="grid-1-1">
+    <div class="panel">
+        <div class="panel-head"><h3>Payments breakdown</h3></div>
+        {% for p in payment_split %}
+        <div class="legend-row"><span>{{ badge(p.status) }}</span><span class="grow"></span><span class="muted small">{{ p.n }} enrollments</span><strong>{{ p.total|amount }}</strong></div>
+        {% else %}<p class="muted">No payments yet.</p>{% endfor %}
+    </div>
+    <div class="panel">
+        <div class="panel-head"><h3>Enrollments by category</h3></div>
+        {% for c in by_category %}
+        <div class="hbar"><span class="hbar-label">{{ c.category }}</span><div class="hbar-track"><span style="width: {{ (c.n / cat_max * 100)|round }}%; --h: {{ c.category|hue }}"></span></div><strong>{{ c.n }}</strong></div>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="panel no-pad">
+    <div class="panel-head pad"><h3>Course performance</h3><a class="link small" href="{{ url_for('admin.export_csv', kind='enrollments') }}">{{ icon('download', 14) }} Export</a></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Course</th><th>Enrollments</th><th>Completed</th><th>Dropped</th><th>Avg progress</th><th>Rating</th><th class="right">Revenue</th></tr></thead>
+            <tbody>
+            {% for c in by_course %}
+            <tr>
+                <td><a class="link-strong" href="{{ url_for('admin.course_detail', id=c.id) }}">{{ c.title }}</a><small class="muted block">{{ c.category }}</small></td>
+                <td>{{ c.enrollments }}</td>
+                <td>{{ c.completed or 0 }}</td>
+                <td>{{ c.dropped or 0 }}</td>
+                <td class="progress-cell">{{ progress(c.avg_progress) }}</td>
+                <td>{% if c.rating %}{{ stars(c.rating, 12, true) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td class="right"><strong>{{ c.revenue|amount }}</strong></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel no-pad">
+    <div class="panel-head pad"><h3>Top students</h3></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Student</th><th>Courses</th><th>Completed</th><th>Avg progress</th></tr></thead>
+            <tbody>
+            {% for s in top_students %}
+            <tr>
+                <td><a class="person" href="{{ url_for('admin.student_detail', id=s.id) }}">{{ avatar(s.name, 'sm') }}<span><strong>{{ s.name }}</strong><small class="muted">{{ s.email }}</small></span></a></td>
+                <td>{{ s.courses }}</td><td>{{ s.completed }}</td>
+                <td class="progress-cell">{{ progress(s.avg_progress) }}</td>
+            </tr>
+            {% else %}<tr><td colspan="4" class="muted center">No data yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon %}
+{% block title %}{{ 'Edit course' if course else 'New course' }}{% endblock %}
+{% block crumbs %}
+<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.courses') }}">Courses</a>
+{% if course %}<span>{{ icon('chevron-right', 14) }}</span><a href="{{ url_for('admin.course_detail', id=course.id) }}">{{ course.title }}</a>{% endif %}
+<span>{{ icon('chevron-right', 14) }}</span><span>{{ 'Edit' if course else 'New' }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>{{ 'Edit course' if course else 'Create a new course' }}</h1>
+        <p class="muted">{{ 'Update the details of this course.' if course else "Fill in the details. You'll add modules and lessons next." }}</p>
+    </div>
+</div>
+
+<form method="POST" class="form-layout" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-card">
+        <div class="form-section">
+            <h3>Basic information</h3>
+            <label class="field"><span>Course title *</span>
+                <input type="text" name="title" value="{{ course.title if course }}" placeholder="e.g. Python for Beginners" required maxlength="120"></label>
+            <label class="field"><span>Short description *</span>
+                <textarea name="description" rows="3" placeholder="A one-paragraph summary shown in the catalog" required maxlength="600" data-counter>{{ course.description if course }}</textarea>
+                <small class="counter muted"></small></label>
+            <label class="field"><span>What students will learn <em class="muted">(one per line)</em></span>
+                <textarea name="outcomes" rows="4" placeholder="Write clean Python code&#10;Work with files and APIs&#10;Build a small project">{{ course.outcomes if course and course.outcomes }}</textarea></label>
+        </div>
+
+        <div class="form-section">
+            <h3>Instructor & schedule</h3>
+            <div class="row-2">
+                <label class="field"><span>Instructor name (shown publicly) *</span>
+                    <input type="text" name="instructor" value="{{ course.instructor if course }}" placeholder="Instructor name" required></label>
+                <label class="field"><span>Linked staff account</span>
+                    <select name="instructor_id" {{ 'disabled' if not is_admin }}>
+                        <option value="">None</option>
+                        {% for u in instructors %}<option value="{{ u.id }}" {{ 'selected' if course and course.instructor_id == u.id }}>{{ u.full_name or u.username }}</option>{% endfor %}
+                    </select></label>
+            </div>
+            {% if not is_admin %}<p class="muted small">Courses you create are linked to your account automatically.</p>{% endif %}
+            <div class="row-3">
+                <label class="field"><span>Duration *</span><input type="text" name="duration" value="{{ course.duration if course }}" placeholder="e.g. 8 weeks" required></label>
+                <label class="field"><span>Start date</span><input type="date" name="start_date" value="{{ course.start_date if course and course.start_date }}"></label>
+                <label class="field"><span>End date</span><input type="date" name="end_date" value="{{ course.end_date if course and course.end_date }}"></label>
+            </div>
+        </div>
+    </div>
+
+    <aside class="form-side">
+        <div class="form-card">
+            <div class="form-section">
+                <h3>Publishing</h3>
+                <label class="field"><span>Status</span>
+                    <select name="status">{% for s in COURSE_STATUSES %}<option {{ 'selected' if course and course.status == s }}>{{ s }}</option>{% endfor %}</select>
+                    <small class="muted">Only <b>Active</b> courses appear in the public catalog.</small></label>
+                <label class="switch"><input type="checkbox" name="featured" {{ 'checked' if course and course.featured }}><span class="slider"></span><span>Feature on homepage</span></label>
+            </div>
+            <div class="form-section">
+                <h3>Classification</h3>
+                <label class="field"><span>Category</span>
+                    <select name="category">{% for c in CATEGORIES %}<option {{ 'selected' if course and course.category == c }}>{{ c }}</option>{% endfor %}</select></label>
+                <label class="field"><span>Level</span>
+                    <select name="level">{% for l in LEVELS %}<option {{ 'selected' if course and course.level == l }}>{{ l }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="form-section">
+                <h3>Cover image</h3>
+                {% if course and course.cover_path %}
+                    <img src="{{ url_for('media.serve', kind='covers', name=course.cover_path) }}" alt="Current cover" style="border-radius:10px;aspect-ratio:16/9;object-fit:cover;width:100%">
+                    <label class="check"><input type="checkbox" name="remove_cover"> <span>Remove cover</span></label>
+                {% endif %}
+                <label class="field"><span>{{ 'Replace' if course and course.cover_path else 'Upload' }} image <em class="muted">(JPG, PNG, WebP, GIF)</em></span><input type="file" name="cover" accept="image/*"></label>
+            </div>
+            <div class="form-section">
+                <h3>Prerequisite</h3>
+                <label class="field"><span>Students must first complete</span>
+                    <select name="prerequisite_id">
+                        <option value="">No prerequisite</option>
+                        {% for c in all_courses %}<option value="{{ c.id }}" {{ 'selected' if course and course.prerequisite_id == c.id }}>{{ c.title }}</option>{% endfor %}
+                    </select></label>
+            </div>
+            <div class="form-section">
+                <h3>Seats & pricing</h3>
+                <label class="field"><span>Capacity (seats)</span><input type="number" name="capacity" min="1" max="100000" value="{{ course.capacity if course else 30 }}"></label>
+                <label class="field"><span>Price ({{ site.currency }}) · 0 = free</span><input type="number" name="price" min="0" step="0.01" value="{{ course.price if course else 0 }}"></label>
+            </div>
+            <div class="form-actions">
+                <a class="btn btn-ghost" href="{{ url_for('admin.course_detail', id=course.id) if course else url_for('admin.courses') }}">Cancel</a>
+                <button type="submit" class="btn btn-primary">{{ icon('check', 16) }}<span>{{ 'Save changes' if course else 'Create course' }}</span></button>
+            </div>
+        </div>
+    </aside>
+</form>
+{% endblock %}

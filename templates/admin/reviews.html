@@ -1,0 +1,36 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, avatar, stars, delete_button, pagination, empty_state %}
+{% block title %}Reviews{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Reviews</span>{% endblock %}
+
+{% block content %}
+{% set total = summary.values()|sum %}
+<div class="page-head">
+    <div><h1>Reviews</h1><p class="muted">Moderate course reviews written by students.</p></div>
+</div>
+
+<nav class="tabs">
+    <a class="tab {{ 'active' if not rating }}" href="{{ url_for('admin.reviews') }}">All <span class="tab-count">{{ total }}</span></a>
+    {% for s in [5, 4, 3, 2, 1] %}<a class="tab {{ 'active' if rating == s }}" href="{{ url_for('admin.reviews', rating=s) }}">{{ s }} ★ <span class="tab-count">{{ summary.get(s, 0) }}</span></a>{% endfor %}
+</nav>
+
+<div class="panel">
+    {% for r in page.items %}
+    <article class="review">
+        {{ avatar(r.name, 'sm') }}
+        <div class="grow">
+            <div class="review-head">
+                <a class="link-strong" href="{{ url_for('admin.student_detail', id=r.student_id) }}">{{ r.name }}</a>
+                {{ stars(r.rating, 13) }}
+                <span class="muted tiny">on <a class="link" href="{{ url_for('admin.course_detail', id=r.course_id, tab='reviews') }}">{{ r.title }}</a> · {{ r.created_at|timeago }}</span>
+            </div>
+            {% if r.comment %}<p>{{ r.comment }}</p>{% else %}<p class="muted small">No comment.</p>{% endif %}
+        </div>
+        {{ delete_button(url_for('admin.review_delete', id=r.id), 'Remove review', 'Remove this review?', request.full_path, compact=true) }}
+    </article>
+    {% else %}
+        {{ empty_state('star', 'No reviews', 'Reviews appear here once students rate their courses.') }}
+    {% endfor %}
+    {{ pagination(page, 'reviews') }}
+</div>
+{% endblock %}

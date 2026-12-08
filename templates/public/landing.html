@@ -1,0 +1,127 @@
+{% extends "layouts/public.html" %}
+{% from "macros.html" import icon, avatar, stars, course_card %}
+{% block title %}{{ site.tagline }}{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container hero-inner">
+        <div class="hero-copy">
+            <span class="pill">{{ icon('sparkles', 14) }} {{ stats.courses }} courses · {{ stats.students }} learners</span>
+            <h1>Learn skills that <span class="grad-text">move your career</span> forward.</h1>
+            <p class="lead">{{ site.tagline }}. Expert instructors, structured lessons, progress tracking and verified certificates, all in one place.</p>
+            <form class="hero-search" action="{{ url_for('public.catalog') }}" method="GET">
+                {{ icon('search', 18) }}
+                <input type="search" name="q" placeholder="What do you want to learn?" aria-label="Search courses">
+                <button class="btn btn-primary" type="submit">Search</button>
+            </form>
+            <div class="hero-tags">
+                <span class="muted small">Popular:</span>
+                {% for c in categories[:4] %}<a class="tag" href="{{ url_for('public.catalog', category=c.category) }}">{{ c.category }}</a>{% endfor %}
+            </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <div class="float-card fc-1">
+                <span class="fc-icon" style="--accent: var(--green)">{{ icon('check-circle', 20) }}</span>
+                <div><strong>Lesson completed</strong><small class="muted">+12% course progress</small></div>
+            </div>
+            <div class="hero-panel">
+                <div class="hp-head"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+                <div class="hp-body">
+                    <div class="hp-title"></div>
+                    <div class="hp-line w80"></div><div class="hp-line w60"></div>
+                    <div class="hp-bars">{% for h in [40, 65, 50, 80, 60, 95, 75] %}<span style="--h: {{ h }}%"></span>{% endfor %}</div>
+                    <div class="hp-progress"><span></span></div>
+                </div>
+            </div>
+            <div class="float-card fc-2">
+                <span class="fc-icon" style="--accent: var(--amber)">{{ icon('award', 20) }}</span>
+                <div><strong>Certificate earned</strong><small class="muted">Verified & shareable</small></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container stat-strip">
+    <div><strong data-count="{{ stats.courses }}">{{ stats.courses }}</strong><span>Active courses</span></div>
+    <div><strong data-count="{{ stats.students }}">{{ stats.students }}</strong><span>Learners</span></div>
+    <div><strong data-count="{{ stats.lessons }}">{{ stats.lessons }}</strong><span>Lessons</span></div>
+    <div><strong data-count="{{ stats.certificates }}">{{ stats.certificates }}</strong><span>Certificates issued</span></div>
+</section>
+
+<section class="section container">
+    <div class="section-head">
+        <div>
+            <p class="eyebrow">Featured</p>
+            <h2>Popular courses</h2>
+        </div>
+        <a class="link" href="{{ url_for('public.catalog') }}">Browse all {{ icon('arrow-right', 15) }}</a>
+    </div>
+    {% if featured %}
+    <div class="course-grid">
+        {% for c in featured %}{{ course_card(c, url_for('public.course', id=c.id)) }}{% endfor %}
+    </div>
+    {% else %}
+    <p class="muted center">Courses are coming soon. Check back shortly!</p>
+    {% endif %}
+</section>
+
+{% if categories %}
+<section class="section container">
+    <div class="section-head"><div><p class="eyebrow">Explore</p><h2>Browse by category</h2></div></div>
+    <div class="category-grid">
+        {% for c in categories %}
+        <a class="category-tile" href="{{ url_for('public.catalog', category=c.category) }}" style="--h: {{ c.category|hue }}">
+            <span class="cat-icon">{{ icon('layers', 22) }}</span>
+            <strong>{{ c.category }}</strong>
+            <span class="muted small">{{ c.n }} course{{ 's' if c.n != 1 }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section class="section section-alt">
+    <div class="container">
+        <div class="section-head center-head"><div><p class="eyebrow">Why {{ site.site_name }}</p><h2>Everything you need to learn effectively</h2></div></div>
+        <div class="feature-grid">
+            <div class="feature"><span class="f-icon" style="--accent: var(--blue)">{{ icon('play-circle', 22) }}</span><h3>Structured lessons</h3><p class="muted">Courses are organised into modules and bite-sized lessons with video and notes.</p></div>
+            <div class="feature"><span class="f-icon" style="--accent: var(--teal)">{{ icon('target', 22) }}</span><h3>Track your progress</h3><p class="muted">Mark lessons complete and watch your progress grow. Pick up exactly where you left off.</p></div>
+            <div class="feature"><span class="f-icon" style="--accent: var(--amber)">{{ icon('award', 22) }}</span><h3>Verified certificates</h3><p class="muted">Earn a certificate with a unique code anyone can verify online.</p></div>
+            <div class="feature"><span class="f-icon" style="--accent: var(--violet)">{{ icon('megaphone', 22) }}</span><h3>Stay informed</h3><p class="muted">Get announcements from instructors about schedules, resources and updates.</p></div>
+        </div>
+    </div>
+</section>
+
+{% if testimonials %}
+<section class="section container">
+    <div class="section-head center-head"><div><p class="eyebrow">Testimonials</p><h2>What learners say</h2>
+        {% if stats.rating %}<p class="muted">{{ stars(stats.rating, 16, true) }} average rating</p>{% endif %}</div></div>
+    <div class="testimonial-grid">
+        {% for t in testimonials %}
+        <figure class="testimonial">
+            {{ stars(t.rating, 15) }}
+            <blockquote>“{{ t.comment }}”</blockquote>
+            <figcaption>{{ avatar(t.name, 'sm') }}<span><strong>{{ t.name }}</strong><small class="muted">{{ t.title }}</small></span></figcaption>
+        </figure>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section class="container">
+    <div class="cta">
+        <div>
+            <h2>Ready to start learning?</h2>
+            <p>Create a free account and enroll in your first course in under a minute.</p>
+        </div>
+        <div class="cta-actions">
+            {% if current_user %}
+            <a class="btn btn-white btn-lg" href="{{ url_for('public.catalog') }}">Browse courses {{ icon('arrow-right', 16) }}</a>
+            {% else %}
+            <a class="btn btn-white btn-lg" href="{{ url_for('auth.register') }}">Create free account {{ icon('arrow-right', 16) }}</a>
+            <a class="btn btn-light btn-lg" href="{{ url_for('public.catalog') }}">Explore courses</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

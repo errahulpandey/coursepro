@@ -1,0 +1,37 @@
+{% extends "layouts/admin.html" %}
+{% from "macros.html" import icon, pagination, empty_state %}
+{% block title %}Email log{% endblock %}
+{% block crumbs %}<span>{{ icon('chevron-right', 14) }}</span><span>Email log</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Email log</h1><p class="muted">Every outgoing email. “Logged” means SMTP isn't configured, so the message was only saved here.</p></div>
+    <div class="actions"><a class="btn btn-ghost" href="{{ url_for('admin.settings_page', tab='email') }}">{{ icon('settings', 16) }}<span>SMTP settings</span></a></div></div>
+<nav class="tabs">
+    <a class="tab {{ 'active' if not status }}" href="{{ url_for('admin.email_log') }}">All <span class="tab-count">{{ counts.values()|sum }}</span></a>
+    {% for s in ['sent', 'logged', 'queued', 'failed'] %}<a class="tab {{ 'active' if status == s }}" href="{{ url_for('admin.email_log', status=s) }}">{{ s|capitalize }} <span class="tab-count">{{ counts.get(s, 0) }}</span></a>{% endfor %}
+</nav>
+<div class="{{ 'grid-2-1' if entry else '' }}">
+<div class="panel">
+    {% if page.items %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>To</th><th>Subject</th><th>Status</th><th>When</th></tr></thead>
+        <tbody>{% for m in page.items %}
+        <tr class="{{ 'row-muted' if entry and entry.id != m.id }}">
+            <td class="small">{{ m.recipient }}</td>
+            <td><a class="link-strong" href="{{ url_with(view=m.id) }}">{{ m.subject|truncate(60) }}</a></td>
+            <td>{% set pill = {'sent': 'pill-ok', 'logged': 'pill-info', 'queued': 'pill-warn', 'failed': 'pill-bad'} %}<span class="{{ pill.get(m.status, 'pill-info') }}" title="{{ m.error or '' }}">{{ m.status|capitalize }}</span></td>
+            <td class="muted small nowrap">{{ m.created_at|timeago }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state('mail', 'No emails yet', 'Notifications, password resets and bulk emails will be logged here.') }}{% endif %}
+    {{ pagination(page, 'emails') }}
+</div>
+{% if entry %}
+<aside class="panel">
+    <div class="panel-head"><h3>{{ entry.subject }}</h3><a class="icon-btn" href="{{ url_with(view=None) }}" aria-label="Close">{{ icon('x', 16) }}</a></div>
+    <p class="small muted">To {{ entry.recipient }} · {{ entry.created_at|datefmt }}</p>
+    {% if entry.error %}<p class="small" style="color:var(--red)">{{ entry.error }}</p>{% endif %}
+    <div class="email-preview mt">{{ entry.body }}</div>
+</aside>
+{% endif %}
+</div>
+{% endblock %}

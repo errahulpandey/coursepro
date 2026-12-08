@@ -1,0 +1,52 @@
+{% extends "layouts/base.html" %}
+{% from "macros.html" import icon, avatar, bell %}
+{% block body_class %}portal{% endblock %}
+
+{% block body %}
+{% set ep = request.endpoint or '' %}
+<header class="site-header portal-header">
+    <div class="container header-inner">
+        <a class="brand" href="{{ url_for('portal.home') }}">
+            <span class="brand-mark">{{ icon('grad', 20) }}</span>
+            <span class="brand-name">{{ site.site_name }}</span>
+        </a>
+        <nav class="site-nav" id="siteNav">
+            <a href="{{ url_for('portal.home') }}" class="{{ 'active' if ep in ['portal.home', 'portal.course', 'portal.lesson', 'portal.quiz', 'portal.quiz_result', 'portal.assignment'] }}">{{ icon('home', 16) }} My learning</a>
+            <a href="{{ url_for('portal.calendar_view') }}" class="{{ 'active' if ep == 'portal.calendar_view' }}">{{ icon('calendar', 16) }} Calendar</a>
+            <a href="{{ url_for('portal.notes') }}" class="{{ 'active' if ep == 'portal.notes' }}">{{ icon('note', 16) }} Notes</a>
+            <a href="{{ url_for('public.catalog') }}">{{ icon('book', 16) }} Browse</a>
+            <a class="nav-mobile-only" href="{{ url_for('portal.certificates') }}">{{ icon('award', 16) }} Certificates</a>
+            <a class="nav-mobile-only" href="{{ url_for('portal.payments') }}">{{ icon('receipt', 16) }} Payments</a>
+            <a class="nav-mobile-only" href="{{ url_for('auth.account') }}">{{ icon('user', 16) }} Account</a>
+            <a class="nav-mobile-only" href="{{ url_for('auth.logout') }}">{{ icon('logout', 16) }} Log out</a>
+        </nav>
+        <div class="header-actions">
+            <form class="portal-search hide-mobile" action="{{ url_for('portal.search') }}" method="GET">{{ icon('search', 15) }}<input type="search" name="q" placeholder="Search lessons…" value="{{ request.args.q if ep == 'portal.search' else '' }}"></form>
+            {{ bell(url_for('auth.notifications')) }}
+            <button class="icon-btn theme-toggle" data-theme-toggle aria-label="Toggle theme">
+                <span class="show-light">{{ icon('moon') }}</span><span class="show-dark">{{ icon('sun') }}</span>
+            </button>
+            <div class="dropdown hide-mobile">
+                <button class="user-chip" data-dropdown>
+                    {{ avatar(current_user.full_name or current_user.username, 'sm', current_user.avatar_path) }}
+                    <span>{{ (current_user.full_name or current_user.username).split(' ')[0] }}</span>
+                    {{ icon('chevron-down', 14) }}
+                </button>
+                <div class="dropdown-menu right">
+                    <a href="{{ url_for('auth.account') }}">{{ icon('user', 16) }} My account</a>
+                    <a href="{{ url_for('portal.certificates') }}">{{ icon('award', 16) }} Certificates</a>
+                    <a href="{{ url_for('portal.payments') }}">{{ icon('receipt', 16) }} Payments &amp; receipts</a>
+                    <a href="{{ url_for('auth.notifications') }}">{{ icon('bell', 16) }} Notifications</a>
+                    <hr>
+                    <a href="{{ url_for('auth.logout') }}">{{ icon('logout', 16) }} Log out</a>
+                </div>
+            </div>
+            <button class="icon-btn nav-toggle" data-toggle-class="nav-open" aria-label="Menu">{{ icon('menu') }}</button>
+        </div>
+    </div>
+</header>
+
+<main id="main" class="portal-main {% block main_class %}container{% endblock %}">
+    {% block content %}{% endblock %}
+</main>
+{% endblock %}

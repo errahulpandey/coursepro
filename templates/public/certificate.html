@@ -1,0 +1,44 @@
+{% extends "layouts/base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Certificate · {{ e.title }}{% endblock %}
+{% block body_class %}certificate-page{% endblock %}
+
+{% block body %}
+<div class="cert-toolbar no-print">
+    <a class="btn btn-ghost btn-sm" href="{{ request.referrer or url_for('public.landing') }}">{{ icon('arrow-left', 16) }}<span>Back</span></a>
+    <div class="actions">
+        <button class="btn btn-ghost btn-sm" data-copy="{{ url_for('public.verify_code', code=e.certificate_code, _external=True) }}">{{ icon('copy', 16) }}<span>Copy verify link</span></button>
+        <button class="btn btn-primary btn-sm" onclick="window.print()">{{ icon('printer', 16) }}<span>Print / Save PDF</span></button>
+    </div>
+</div>
+
+<main id="main" class="cert-wrap">
+    <div class="certificate">
+        <div class="cert-border">
+            <div class="cert-head">
+                <span class="brand-mark">{{ icon('grad', 26) }}</span>
+                <span class="cert-brand">{{ site.site_name }}</span>
+            </div>
+            <p class="cert-kicker">Certificate of Completion</p>
+            <p class="cert-small">This is to certify that</p>
+            <h1 class="cert-name">{{ e.name }}</h1>
+            <p class="cert-small">has successfully completed the course</p>
+            <h2 class="cert-course">{{ e.title }}</h2>
+            <p class="cert-meta">{{ e.level }} · {{ e.duration }}{% if e.grade %} · Grade {{ e.grade }}{% endif %}</p>
+
+            <div class="cert-foot">
+                <div>
+                    <span class="sig">{{ e.instructor }}</span>
+                    <small>Instructor</small>
+                </div>
+                <div class="seal">{{ icon('award', 40) }}</div>
+                <div>
+                    <span class="sig">{{ e.completed_at|datefmt('%d %B %Y') }}</span>
+                    <small>Date of completion</small>
+                </div>
+            </div>
+            <p class="cert-code">Certificate ID: <strong>{{ e.certificate_code }}</strong> · Verify at {{ url_for('public.verify_code', code=e.certificate_code, _external=True) }}</p>
+        </div>
+    </div>
+</main>
+{% endblock %}

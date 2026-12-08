@@ -1,0 +1,182 @@
+{% extends "layouts/public.html" %}
+{% from "macros.html" import icon, avatar, stars, badge, course_card %}
+{% block title %}{{ course.title }}{% endblock %}
+
+{% block content %}
+{% set seats_left = (course.capacity - course.enrolled) if course.capacity else None %}
+{% set lesson_total = outline|map(attribute='lessons')|map('length')|sum %}
+<section class="course-hero" style="--h: {{ (course.category or 'General')|hue }}">
+    <div class="container course-hero-inner">
+        <div class="course-hero-copy">
+            <nav class="crumbs light">
+                <a href="{{ url_for('public.catalog') }}">Courses</a> {{ icon('chevron-right', 14) }}
+                <a href="{{ url_for('public.catalog', category=course.category) }}">{{ course.category }}</a>
+            </nav>
+            <h1>{{ course.title }}</h1>
+            <p class="lead">{{ course.description }}</p>
+            <div class="hero-meta">
+                {% if count %}<span>{{ stars(avg, 15, true) }} <span class="op">({{ count }} review{{ 's' if count != 1 }})</span></span>{% endif %}
+                <span>{{ icon('users', 16) }} {{ course.enrolled }} enrolled</span>
+                <span>{{ icon('layers', 16) }} {{ course.level }}</span>
+                <span>{{ icon('user', 16) }} {{ course.instructor }}</span>
+            </div>
+            {% if course.status != 'Active' %}<p class="notice">{{ icon('eye', 16) }} Preview: this course is <strong>{{ course.status }}</strong> and hidden from the public.</p>{% endif %}
+        </div>
+    </div>
+</section>
+
+<div class="container course-layout">
+    <div class="course-main">
+        {% if course.outcomes %}
+        <section class="panel">
+            <h2 class="panel-title">What you'll learn</h2>
+            <ul class="outcomes">
+                {% for line in course.outcomes.split('\n') if line.strip() %}<li>{{ icon('check', 16) }} {{ line.strip() }}</li>{% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Course content</h2>
+                <span class="muted small">{{ outline|length }} module{{ 's' if outline|length != 1 }} · {{ lesson_total }} lessons · {{ total_minutes|minutes }}</span>
+            </div>
+            {% if outline %}
+            <div class="accordion">
+                {% for m in outline %}
+                <details class="acc-item" {{ 'open' if loop.first }}>
+                    <summary>
+                        <span class="acc-title">{{ icon('chevron-right', 16) }} {{ m.module.title }}</span>
+                        <span class="muted small">{{ m.lessons|length }} lessons · {{ m.minutes|minutes }}</span>
+                    </summary>
+                    <ul class="lesson-list">
+                        {% for l in m.lessons %}
+                        <li>
+                            <span>{{ icon('play-circle' if l.video_url or l.video_path else 'file', 16) }} {{ l.title }}{% if l.notes_path %} <span class="muted tiny">· notes</span>{% endif %}</span>
+                            <span class="muted small">
+                                {% if l.is_preview %}<span class="chip">Preview</span>{% endif %}
+                                {% if l.duration_min %}{{ l.duration_min|minutes }}{% endif %}
+                            </span>
+                        </li>
+                        {% else %}
+                        <li class="muted small">No lessons yet</li>
+                        {% endfor %}
+                    </ul>
+                </details>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="muted">The curriculum for this course is being prepared.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel">
+            <h2 class="panel-title">Instructor</h2>
+            <div class="instructor-card">
+                {{ avatar(course.instructor, 'lg') }}
+                <div>
+                    <strong>{{ course.instructor }}</strong>
+                    <p class="muted small">{{ course.category }} instructor</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel" id="reviews">
+            <h2 class="panel-title">Student reviews</h2>
+            {% if count %}
+            <div class="rating-summary">
+                <div class="rating-big">
+                    <strong>{{ '%.1f'|format(avg) }}</strong>
+                    {{ stars(avg, 18) }}
+                    <span class="muted small">{{ count }} review{{ 's' if count != 1 }}</span>
+                </div>
+                <div class="rating-bars">
+                    {% for s in [5, 4, 3, 2, 1] %}
+                    {% set n = breakdown.get(s, 0) %}
+                    <div class="rb-row"><span>{{ s }} {{ icon('star', 12) }}</span><div class="mini-progress"><span style="width: {{ (n / count * 100)|round }}%"></span></div><span class="muted small">{{ n }}</span></div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="review-list">
+                {% for r in reviews %}
+                <article class="review">
+                    {{ avatar(r.name, 'sm') }}
+                    <div>
+                        <div class="review-head"><strong>{{ r.name }}</strong> {{ stars(r.rating, 13) }} <span class="muted tiny">{{ r.created_at|timeago }}</span></div>
+                        {% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="muted">No reviews yet. Enroll and be the first to share your experience!</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <aside class="course-aside">
+        <div class="buy-card">
+            <div class="buy-cover" style="--h: {{ (course.category or 'General')|hue }}{% if course.cover_path %}; background: url('{{ url_for('media.serve', kind='covers', name=course.cover_path) }}') center/cover{% endif %}">{% if not course.cover_path %}{{ icon('play-circle', 46) }}{% endif %}</div>
+            <div class="buy-body">
+                <p class="buy-price {{ 'free' if not course.price }}">{{ course.price|money }}</p>
+
+                {% if enrollment and enrollment.status != 'Dropped' %}
+                    <a class="btn btn-primary btn-block btn-lg" href="{{ url_for('portal.course', id=course.id) }}">{{ icon('play', 16) }}<span>{{ 'Continue learning' if enrollment.status == 'Active' else 'View course' }}</span></a>
+                    <p class="muted small center">You're enrolled · {{ enrollment.progress }}% complete</p>
+                {% elif current_user and current_user.role != 'student' %}
+                    <a class="btn btn-primary btn-block btn-lg" href="{{ url_for('admin.course_detail', id=course.id) }}">{{ icon('settings', 16) }}<span>Manage course</span></a>
+                {% elif course.status != 'Active' %}
+                    <button class="btn btn-ghost btn-block btn-lg" disabled>Not open for enrollment</button>
+                {% elif current_user and prerequisite and not meets_prereq %}
+                    <button class="btn btn-ghost btn-block btn-lg" disabled>{{ icon('lock', 16) }}<span>Prerequisite required</span></button>
+                    <p class="muted small center">Complete <a class="link" href="{{ url_for('public.course', id=prerequisite.id) }}">{{ prerequisite.title }}</a> first.</p>
+                {% elif seats_left is not none and seats_left <= 0 %}
+                    {% if on_waitlist %}
+                        <div class="waitlist-note">{{ icon('hourglass', 18) }}<span>You're on the waitlist. We'll enroll you automatically when a seat opens.</span></div>
+                        <form method="POST" action="{{ url_for('portal.waitlist_leave', course_id=course.id) }}" class="mt">
+                            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                            <button class="btn btn-ghost btn-block" type="submit">Leave waitlist</button>
+                        </form>
+                    {% elif current_user %}
+                        <form method="POST" action="{{ url_for('portal.waitlist_join', course_id=course.id) }}">
+                            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                            <button class="btn btn-primary btn-block btn-lg" type="submit">{{ icon('hourglass', 16) }}<span>Join the waitlist</span></button>
+                        </form>
+                        <p class="muted small center">Course is full{% if waitlist_count %} · {{ waitlist_count }} waiting{% endif %}</p>
+                    {% else %}
+                        <a class="btn btn-primary btn-block btn-lg" href="{{ url_for('auth.register', next=request.path) }}">{{ icon('hourglass', 16) }}<span>Sign up to join the waitlist</span></a>
+                    {% endif %}
+                {% elif current_user %}
+                                        <form method="POST" action="{{ url_for('portal.enroll', course_id=course.id) }}">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                        <button class="btn btn-primary btn-block btn-lg" type="submit">{{ icon('zap' if not course.price else 'card', 16) }}<span>{{ 'Enroll for free' if not course.price else 'Buy now' }}</span></button>
+                    </form>
+                    {% if course.price %}<p class="muted tiny center">Secure checkout · coupons accepted</p>{% endif %}
+                {% else %}
+                    <a class="btn btn-primary btn-block btn-lg" href="{{ url_for('auth.register', next=request.path) }}">{{ icon('zap', 16) }}<span>Sign up to enroll</span></a>
+                    <p class="muted small center">Already have an account? <a class="link" href="{{ url_for('auth.login', next=request.path) }}">Log in</a></p>
+                {% endif %}
+
+                <ul class="buy-facts">
+                    <li>{{ icon('clock', 16) }} <span>Duration</span><strong>{{ course.duration }}</strong></li>
+                    <li>{{ icon('file', 16) }} <span>Lessons</span><strong>{{ lesson_total }}</strong></li>
+                    <li>{{ icon('layers', 16) }} <span>Level</span><strong>{{ course.level }}</strong></li>
+                    {% if course.start_date %}<li>{{ icon('calendar', 16) }} <span>Starts</span><strong>{{ course.start_date|datefmt }}</strong></li>{% endif %}
+                    {% if seats_left is not none %}<li>{{ icon('users', 16) }} <span>Seats left</span><strong class="{{ 'warn-text' if seats_left <= 5 }}">{{ [seats_left, 0]|max }}</strong></li>{% endif %}
+                    {% if quizzes %}<li>{{ icon('quiz', 16) }} <span>Quizzes</span><strong>{{ quizzes }}</strong></li>{% endif %}
+                    {% if assignments %}<li>{{ icon('file', 16) }} <span>Assignments</span><strong>{{ assignments }}</strong></li>{% endif %}
+                    {% if prerequisite %}<li>{{ icon('lock', 16) }} <span>Requires</span><strong><a class="link" href="{{ url_for('public.course', id=prerequisite.id) }}">{{ prerequisite.title|truncate(22) }}</a></strong></li>{% endif %}
+                    <li>{{ icon('award', 16) }} <span>Certificate</span><strong>Included</strong></li>
+                </ul>
+            </div>
+        </div>
+    </aside>
+</div>
+
+{% if related %}
+<section class="section container">
+    <div class="section-head"><h2>More in {{ course.category }}</h2></div>
+    <div class="course-grid">{% for c in related %}{{ course_card(c, url_for('public.course', id=c.id)) }}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

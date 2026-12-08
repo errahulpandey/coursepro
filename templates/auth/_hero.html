@@ -1,0 +1,14 @@
+{% from "macros.html" import icon %}
+<section class="auth-hero">
+    <a class="brand light" href="{{ url_for('public.landing') }}">
+        <span class="brand-mark">{{ icon('grad', 20) }}</span>
+        <span class="brand-name">{{ site.site_name }}</span>
+    </a>
+    <div class="auth-hero-body">
+        <h2>{{ hero_title }}</h2>
+        <ul class="feature-list">
+            {% for f in hero_points %}<li>{{ icon('check', 16) }} {{ f }}</li>{% endfor %}
+        </ul>
+    </div>
+    <p class="auth-hero-foot">© {{ now.year }} {{ site.site_name }}</p>
+</section>

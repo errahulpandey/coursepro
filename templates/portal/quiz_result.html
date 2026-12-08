@@ -1,0 +1,31 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Result · {{ quiz.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('portal.course', id=course.id) }}#assessments">{{ icon('arrow-left', 16) }} {{ course.title }}</a>
+<div class="narrow-container" style="margin:0 auto;padding:0">
+<div class="panel score-hero {{ 'result-pass' if attempt.passed else 'result-fail' }}">
+    <div class="ring" style="--p: {{ attempt.percent }}; --c: var(--c)"><div class="ring-inner"><strong>{{ attempt.percent|round|int }}%</strong><small>{{ attempt.score }}/{{ attempt.total }} pts</small></div></div>
+    <h1>{{ '🎉 You passed!' if attempt.passed else 'Not quite there yet' }}</h1>
+    <p class="muted">{{ quiz.title }} · pass mark {{ quiz.pass_mark }}%</p>
+    <div class="mt" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        {% if left != 0 and not attempt.passed %}<a class="btn btn-primary" href="{{ url_for('portal.quiz', qid=quiz.id) }}">{{ icon('restore', 15) }}<span>Try again</span></a>{% endif %}
+        <a class="btn btn-ghost" href="{{ url_for('portal.course', id=course.id) }}">Back to course</a>
+    </div>
+</div>
+<h2 class="mt" style="margin-bottom:12px">Review</h2>
+{% if not reveal %}<p class="muted small" style="margin-bottom:12px">Correct answers are shown once you pass{{ ' or run out of attempts' if left is not none }}.</p>{% endif %}
+{% for q in questions %}
+<div class="quiz-q">
+    <h3><span class="qnum">{{ loop.index }}</span><span class="grow">{{ q.text }}</span>{% if q.right %}<span class="pill-ok">Correct</span>{% else %}<span class="pill-bad">{{ 'Incorrect' if q.pick >= 0 else 'Skipped' }}</span>{% endif %}</h3>
+    {% for o in q.options %}
+    {% set i = loop.index0 %}
+    <div class="quiz-opt {{ 'right' if (reveal and i == q.correct) or (i == q.pick and q.right) }} {{ 'wrong' if i == q.pick and not q.right }}">
+        <span>{{ o }}</span>
+        {% if i == q.pick %}<span class="mark">Your answer</span>{% elif reveal and i == q.correct %}<span class="mark">Correct answer</span>{% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+</div>
+{% endblock %}

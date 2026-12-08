@@ -1,0 +1,25 @@
+{% extends "layouts/portal.html" %}
+{% from "macros.html" import icon, empty_state %}
+{% block title %}My notes{% endblock %}
+{% block content %}
+<section class="px-page-hero" style="--tint: #a855f7">
+    <span class="px-page-ic">{{ icon('note', 26) }}</span>
+    <div><h1>My notes &amp; bookmarks</h1><p>Everything you've written or saved while studying.</p></div>
+</section>
+<form class="toolbar" method="GET">
+    <div class="search-box">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Search notes…"></div>
+    <label class="check"><input type="checkbox" name="bookmarked" value="1" {{ 'checked' if only }} onchange="this.form.submit()"> <span>Bookmarked only</span></label>
+</form>
+{% set ns = namespace(course=None) %}
+<div class="stack">
+{% for n in items %}
+    {% if n.course != ns.course %}{% set ns.course = n.course %}<h3 class="subhead">{{ icon('book', 16) }} {{ n.course }}</h3>{% endif %}
+    <a class="panel" href="{{ url_for('portal.lesson', id=n.course_id, lid=n.lesson_id) }}#notes" style="display:block">
+        <div class="split"><strong>{% if n.bookmarked %}<span class="bookmark-on">{{ icon('bookmark', 15) }}</span> {% endif %}{{ n.lesson }}</strong><span class="muted tiny">{{ n.updated_at|timeago }}</span></div>
+        {% if n.body %}<p class="small mt" style="white-space:pre-wrap">{{ n.body|truncate(400) }}</p>{% endif %}
+    </a>
+{% else %}
+    <div class="panel">{{ empty_state('note', 'No notes yet', 'Open any lesson and use the “My notes” box or the bookmark button.') }}</div>
+{% endfor %}
+</div>
+{% endblock %}
